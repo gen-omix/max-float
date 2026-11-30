@@ -518,3 +518,43 @@ def test_rows_not_rated_yet_are_stored_as_blank_and_read_as_none():
     sent = session.params(party.SAVE_APPLICANT)
     assert sent["flow"] == [party.BLANK] * 7
     assert sent["priority"] == [party.BLANK, 2, 2]
+
+
+def test_a_priority_saved_before_weekdays_reads_with_its_weekday_not_rated_yet():
+    assert party.with_weekday([3, 2, 1], None) == [3, 2, 1, None]
+    assert party.with_weekday([3, 2, 1, 0], None) == [3, 2, 1, 0]
+    assert party.with_weekday(None, 2) is None
+    when = datetime.datetime(2026, 11, 14, 12, tzinfo=datetime.UTC)
+    salt = {"river": "Salt", "flow": None, "temperature": None, "priority": [3, 0, 0]}
+    session = Session(
+        {
+            party.READ_PARTY: [
+                {
+                    "minimum": None,
+                    "locked": None,
+                    "created": Date(when),
+                    "edited": Date(when),
+                    "seed": 1,
+                    "plain": KEY,
+                    "rivers": [],
+                }
+            ],
+            party.READ_APPLICANTS: [
+                {
+                    "name": "Gen",
+                    "done": None,
+                    "flow": [0, 0, 2, 3, 3, 2, 0],
+                    "temperature": [0, 2, 3, 3, 2, 0],
+                    "priority": [2, 2, 2],
+                    "rivers": [salt],
+                    "away": [],
+                }
+            ],
+        }
+    )
+    gen = party.read(session, KEY).applicants["Gen"]
+    assert gen.priority == [2, 2, 2, None]
+    assert gen.rivers["Salt"].priority is None
+    assert party.own_priority([3, 0, 0], [2, 2, 2, 1]) == [3, 0, 0, 1]
+    assert party.own_priority([3, 0, 0, 2], [2, 2, 2, None]) == [3, 0, 0, 2]
+    assert party.own_priority(None, [2, 2, 2, 1]) is None

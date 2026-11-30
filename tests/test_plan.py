@@ -243,19 +243,22 @@ def test_an_applicants_split_caps_how_many_of_a_shared_lotterys_choices_each_riv
     assert {each.river for each in plan.solve(uncapped)} == {"Yampa"}
 
 
-def test_a_weekdays_match_scales_what_a_launch_is_worth():
-    ideal, ok = (
-        launch("Salt", 0, 0.2),
-        launch("Salt", 1, 0.2) | {"weekday_match": 1 / 3},
+def test_the_weekday_match_counts_by_its_share_of_the_priority():
+    ideal = launch("Salt", 0, 0.2)
+    ok = launch("Salt", 1, 0.2) | {"weekday_match": 1 / 3}
+    assert plan.value(ok, EVEN) == plan.value(ideal, EVEN)
+    weekday = sg.Priority(4, 4, 4, 4)
+    assert plan.value(ok, weekday) == pytest.approx(plan.value(ideal, weekday) / 3)
+    assert plan.score(ok, weekday) == pytest.approx(
+        plan.score(ideal, weekday) * (1 / 3) ** (1 / 4)
     )
-    assert plan.value(ok, EVEN) == pytest.approx(plan.value(ideal, EVEN) / 3)
-    assert plan.score(ok, EVEN) < plan.score(ideal, EVEN)
-    flow_only = FLOW
-    assert plan.score(ok, flow_only) == pytest.approx(plan.score(ideal, flow_only) / 3)
+    only = sg.Priority(0, 0, 0, 12)
+    assert plan.value(ok, only) == pytest.approx(1 / 3)
 
 
-def test_a_better_weekday_wins_over_slightly_better_odds():
-    weekday = launch("Salt", 0, 0.2) | {"weekday_match": 1 / 3}
-    weekend = launch("Salt", 1, 0.18)
-    chosen = plan.solve([weekday, weekend])
-    assert chosen[0].date == weekend["date"]
+def test_a_better_weekday_wins_over_slightly_better_odds_once_it_counts():
+    weekday = sg.Priority(4, 4, 4, 4)
+    worse = launch("Salt", 0, 0.2, priority=weekday, party_priority=weekday)
+    better = launch("Salt", 1, 0.18, priority=weekday, party_priority=weekday)
+    chosen = plan.solve([worse | {"weekday_match": 1 / 3}, better])
+    assert chosen[0].date == better["date"]

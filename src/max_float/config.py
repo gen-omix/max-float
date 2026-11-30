@@ -403,19 +403,19 @@ DEFAULT_CHOICES = 4
 PLAN_NOISE = 0.2
 PLAN_NOISE_LEAST = 0.01
 
-# The ratings a row can have: for each flow and temperature category, and for
-# how much odds, flow and temperature each matter. A row's share of its set is its
+# The ratings a row can have: for each flow and temperature category and weekday,
+# and for how much odds, flow, temperature and weekday each matter. A row's share of its set is its
 # rating, 0 to 3, over the set's total.
 RATINGS = ("No", "OK", "Good", "Ideal")
 PRIORITY_RATINGS = ("Not", "Some", "More", "Most")
 
 # Typical preferences, as weights for each category on each scale in step order
-# and for odds, flow and temperature. Only their shares matter. Nothing starts at
+# and for odds, flow, temperature and weekday. Only their shares matter. Nothing starts at
 # them: noise is measured from them, and a party no one has rated yet plans with
 # them.
 TYPICAL_FLOW = (0, 0, 2, 3, 3, 2, 0)
 TYPICAL_TEMPERATURE = (1, 2, 2, 2, 2, 1)
-TYPICAL_PRIORITY = (1, 1, 1)
+TYPICAL_PRIORITY = (1, 1, 1, 1)
 
 # The weekdays a launch can be on, Monday first as Python numbers them. Unlike the
 # other scales, every applicant's weekday ratings start at DEFAULT_WEEKDAY, every

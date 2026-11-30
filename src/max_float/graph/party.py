@@ -32,10 +32,15 @@ KEY = re.compile(r"[a-z]+(-[a-z]+){2,3}")
 # A row not rated yet, as the graph stores it: a list can't hold null.
 BLANK = -1
 
+# How many parts a priority had before the launch weekday was one: odds, flow and
+# temperature.
+PARTS_BEFORE_WEEKDAY = 3
+
 
 class Own(NamedTuple):
     """An applicant's ratings for one river they apply for, where they differ
-    from their own, None following their own; and, where the river shares its
+    from their own, None following their own, with the priority's for odds, flow,
+    temperature and weekday; and, where the river shares its
     lottery with another of theirs, which of the application's choices are for
     it, counted from 0."""
 
@@ -48,7 +53,8 @@ class Own(NamedTuple):
 
 class Applicant(NamedTuple):
     """A person in a party: their ratings for each category on each scale in step
-    order, and for odds, flow and temperature, None for a row not rated yet; the
+    order, and for odds, flow, temperature and weekday, None for a row not rated
+    yet; the
     rivers they apply for with any ratings of their own for each; the days they
     marked off; when they said they were done, None if they've changed anything
     since or never did; and their ratings for each weekday, Monday first, which
@@ -331,7 +337,8 @@ def create(session: Session, ip: str) -> str:
 def read(session: Session, key: str) -> Party | None:
     """The party a key opens, or None if there is none. A party made before
     parties held their key and link is given them now. An applicant saved before
-    weekdays were rated has every weekday Ideal."""
+    weekdays were rated has every weekday Ideal, and their priority's weekday not
+    rated yet."""
     found = session.run(READ_PARTY, key=hashed(key)).single()
     if found is None:
         return None
@@ -344,15 +351,16 @@ def read(session: Session, key: str) -> Party | None:
     applicants = {}
     for record in session.run(READ_APPLICANTS, key=hashed(key)):
         weekday = unblank(record.get("weekday"))
+        priority = with_weekday(unblank(record["priority"]), None)
         applicants[record["name"]] = Applicant(
             unblank(record["flow"]),
             unblank(record["temperature"]),
-            unblank(record["priority"]),
+            priority,
             {
                 row["river"]: Own(
                     row["flow"],
                     row["temperature"],
-                    row["priority"],
+                    own_priority(row["priority"], priority),
                     row.get("slots"),
                     row.get("weekday"),
                 )
@@ -386,6 +394,23 @@ def read(session: Session, key: str) -> Party | None:
         native(found["edited"]),
         found["seed"],
     )
+
+
+def with_weekday(priority: list | None, weekday: int | None) -> list | None:
+    """A priority saved before it had a part for the weekday, given one."""
+    if priority is None or len(priority) > PARTS_BEFORE_WEEKDAY:
+        return priority
+    return [*priority, weekday]
+
+
+def own_priority(found: list[int] | None, theirs: list | None) -> list[int] | None:
+    """A river's own priority, saved before it had a part for the weekday, given
+    the applicant's, as it must be rated in full; or following theirs until
+    they've rated it."""
+    weekday = None if theirs is None else theirs[-1]
+    if found is not None and len(found) <= PARTS_BEFORE_WEEKDAY and weekday is None:
+        return None
+    return with_weekday(found, weekday)
 
 
 def blank(ratings: list[int | None] | None) -> list[int] | None:

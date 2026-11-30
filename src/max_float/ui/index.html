@@ -224,6 +224,14 @@
   dialog.guide .left { margin: 12px 0 0; padding: 10px 14px; border-radius: 8px; background: #fde7e5; color: var(--critical); font-weight: 600; }
   dialog.guide .left ul { margin: 4px 0 0; padding-left: 20px; }
   dialog.guide .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; position: sticky; bottom: -22px; padding: 10px 0 2px; background: var(--surface); }
+  dialog.guide.wide { width: min(1000px, calc(100% - 32px)); }
+  dialog.guide .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+  dialog.guide .grid .day { min-height: 30px; }
+  /* Choosing rivers that share a lottery: which river each of its choices is for. */
+  dialog.split-choices { width: min(520px, calc(100% - 32px)); }
+  .widened-tag { margin-left: 6px; color: var(--critical); font-size: 12px; font-weight: 700; }
+  .chip.widened { box-shadow: 0 0 0 2px var(--critical); }
+  .drafts button.widened { border-color: var(--critical); }
   .applications h3 a { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--accent); }
   .ratings .no-share .name { color: #8b8a84; }
   .ratings .added .name { color: var(--critical); font-weight: 600; }
@@ -531,6 +539,7 @@
           <div class="heading">
             <h2 id="calendar-title"></h2>
             <div class="actions">
+              <button type="button" class="secondary" id="all-away">Set all dates unavailable</button>
               <button type="button" class="secondary danger" id="clear-dates">Clear dates</button>
             </div>
           </div>
@@ -558,6 +567,7 @@
 <div class="next" id="next" hidden><button type="button" class="primary" id="done">Done</button><button type="button" class="primary" id="lock">Lock in</button></div>
 <dialog class="alert" id="unrated" aria-labelledby="unrated-title"></dialog>
 <dialog class="guide" id="guide" aria-labelledby="guide-title"></dialog>
+<dialog class="guide split-choices" id="split" aria-labelledby="split-title"></dialog>
 <div class="cover" id="cover" role="dialog" aria-modal="true" aria-labelledby="cover-title" hidden></div>
 <div class="busy" id="busy" role="status" hidden><span class="spinner"></span>Updating dates…</div>
 <script>
@@ -650,6 +660,7 @@ const PARTS = [
   { name: "odds", label: "Better historical permit odds", color: "#1baf7a" },
   { name: "flow", label: "Better historical flow", color: "#2a78d6" },
   { name: "temperature", label: "Better historical temperatures", color: "#eb6834" },
+  { name: "weekday", label: "Better launch weekdays", color: "#6250d6" },
 ];
 const SERIES = { recommended: "#2a78d6", random: "#eb6834" };
 // Each river keeps its color whichever rivers are chosen, in the order of `rivers`.
@@ -953,9 +964,43 @@ const placedAll = (group) => {
 };
 const splitAll = () => sharedGroups().every(placedAll);
 
-// For rivers an applicant chose that share one application, a checkbox for each
-// of its choices on each river's row: each choice goes to one river, so
-// checking one clears the others in its column.
+// For rivers that share one application, a checkbox for each of its choices on
+// each river's row: each choice goes to one river, so checking one clears the
+// others in its column. The preferences panel and the pop-up each have one.
+function splitGrid(group) {
+  const count = group[0].choices;
+  const grid = el("div", { class: "grid" }, el("span"), ...Array.from({ length: count }, (_, slot) => el("span", { class: "head" }, String(slot + 1))));
+  grid.style.setProperty("--choices", count);
+  for (const river of group) {
+    const swatch = el("span", { class: "swatch" });
+    swatch.style.background = colorOf(river.name);
+    grid.append(el("span", { class: "name" }, swatch, river.name));
+    for (let slot = 0; slot < count; slot += 1) {
+      const box = el("input", { type: "checkbox", "aria-label": `${river.name}, choice ${slot + 1}` });
+      box.dataset.river = river.name;
+      box.dataset.slot = slot;
+      box.style.setProperty("--river", colorOf(river.name));
+      box.addEventListener("change", () => {
+        for (const other of group) {
+          const slots = new Set(state.rivers[other.name].slots ?? []);
+          if (other.name === river.name && box.checked) slots.add(slot); else slots.delete(slot);
+          state.rivers[other.name].slots = [...slots].sort((a, b) => a - b);
+        }
+        edited();
+      });
+      grid.append(box);
+    }
+  }
+  return grid;
+}
+// Each checkbox as the applicant's choices stand.
+function checkSplits(root) {
+  for (const box of root.querySelectorAll("input")) {
+    box.checked = (state.rivers[box.dataset.river].slots ?? []).includes(Number(box.dataset.slot));
+    box.disabled = !prefsEditable();
+  }
+}
+
 function splitControls(root) {
   let drawn = "";
   syncs.push(() => {
@@ -966,38 +1011,14 @@ function splitControls(root) {
       root.replaceChildren(...groups.map((group) => {
         const names = group.map((river) => river.name), count = group[0].choices;
         const together = names.length === 2 ? `The ${names[0]} and the ${names[1]}` : `The ${names.slice(0, -1).join(", the ")} and the ${names.at(-1)}`;
-        const grid = el("div", { class: "grid" }, el("span"), ...Array.from({ length: count }, (_, slot) => el("span", { class: "head" }, String(slot + 1))));
-        grid.style.setProperty("--choices", count);
-        for (const river of group) {
-          const swatch = el("span", { class: "swatch" });
-          swatch.style.background = colorOf(river.name);
-          grid.append(el("span", { class: "name" }, swatch, river.name));
-          for (let slot = 0; slot < count; slot += 1) {
-            const box = el("input", { type: "checkbox", "aria-label": `${river.name}, choice ${slot + 1}` });
-            box.dataset.river = river.name;
-            box.dataset.slot = slot;
-            box.style.setProperty("--river", colorOf(river.name));
-            box.addEventListener("change", () => {
-              for (const other of group) {
-                const slots = new Set(state.rivers[other.name].slots ?? []);
-                if (other.name === river.name && box.checked) slots.add(slot); else slots.delete(slot);
-                state.rivers[other.name].slots = [...slots].sort((a, b) => a - b);
-              }
-              edited();
-            });
-            grid.append(box);
-          }
-        }
+        const grid = splitGrid(group);
         return el("fieldset", { class: "split" },
           el("legend", {}, `${names.join(" and ")} share one application`,
             info(`split-${group[0].lottery}`, `${together} share one lottery application with ${count} choices. Check which river each of ${tab}'s ${count} choices is for, and max-float picks the best dates on each.`)),
           grid);
       }));
     }
-    for (const box of root.querySelectorAll("input")) {
-      box.checked = (state.rivers[box.dataset.river].slots ?? []).includes(Number(box.dataset.slot));
-      box.disabled = !prefsEditable();
-    }
+    checkSplits(root);
     root.querySelectorAll(".split").forEach((fieldset, index) => { if (placedAll(groups[index])) fieldset.classList.remove("missing"); });
   });
 }
@@ -1072,6 +1093,7 @@ function riverRow(river) {
       }),
       ratingSet("weekday", "Launch weekday", scales.weekdays, {
         get: () => own().weekday ?? state.weekday,
+        added: () => plan.widened[river.name]?.weekday ?? [],
         set: (next) => { own().weekday = same(next, state.weekday) ? null : next; settle(); },
         shared: () => shared()?.weekday ?? team?.preferences?.weekday ?? null,
         editable, keepOne: true,
@@ -1117,9 +1139,11 @@ function riverRow(river) {
 }
 
 // A river's button, in its river's color once chosen, with a figure for each
-// teammate who chose it and how many other teams have locked in for it. The
-// chooser and the guide each have one for every river.
-function riverOption(river) {
+// teammate who chose it and, with `others`, how many other teams have locked in
+// for it. The chooser and the guide each have one for every river. Choosing a
+// river that shares its lottery with another chosen one asks how to split the
+// application's choices between them.
+function riverOption(river, { others: counted = true } = {}) {
   const others = el("span", { class: "others" }), mates = el("span", { class: "mates" });
   const button = el("button", { type: "button", class: "option" }, river.name, mates, others);
   const color = colorOf(river.name);
@@ -1131,6 +1155,8 @@ function riverOption(river) {
     // Choices split between rivers sharing its lottery start again.
     for (const other of rivers) if (other.lottery === river.lottery) state.rivers[other.name].slots = null;
     edited();
+    const group = sharedGroups().find((found) => found.includes(river));
+    if (on && group && mode() === "applicant") askSplit(group, river);
   });
   syncs.push(() => {
     const choosing = Object.entries(team?.applicants ?? {})
@@ -1141,7 +1167,7 @@ function riverOption(river) {
       figure.style.setProperty("--mate", colorsOf(name).ink);
       return figure;
     }));
-    const locked = team?.locked_parties?.[river.name] ?? 0;
+    const locked = counted ? team?.locked_parties?.[river.name] ?? 0 : 0;
     others.innerHTML = locked ? `${PADLOCK.closed}${locked}` : "";
     const said = [
       ...(choosing.length ? [`chosen by ${listOf(choosing)}`] : []),
@@ -1181,46 +1207,57 @@ function chooser() {
 }
 
 // Opening your own tab before choosing a river and rating every row of your
-// default ideal conditions: a guide over the page takes you through both, a step
-// at a time, and comes back until they're done. Only on the tab this browser
-// knows is yours, so looking at a teammate's tab never opens it.
+// default ideal conditions: a guide over the page takes you through those and
+// then your availability, a step at a time, and comes back until the first two
+// are done. Only on the tab this browser knows is yours, so looking at a
+// teammate's tab never opens it.
 const needsGuide = () => mode() === "applicant" && prefsEditable() && whoAmI(partyKey) === tab && (chosen().length === 0 || !ratedAll());
 let guideStep = null;
 function guide() {
   const dialog = document.getElementById("guide");
   const step = (count, title, ...children) => el("section", {}, el("p", { class: "count" }, count), el("h2", {}, ...title), ...children);
   const said = (...lines) => el("div", { class: "left", role: "alert", hidden: true }, ...lines);
+  const button = (label, kind = "primary") => el("button", { type: "button", class: kind }, label);
   // Step 1: the rivers.
   const riversLeft = said("Select at least one river to apply for.");
-  const next = el("button", { type: "button", class: "primary" }, "Next");
+  const toRatings = button("Next");
   const riversTitle = el("span"), riversWhy = el("p");
-  const first = step("Step 1 of 2", [riversTitle], riversWhy,
-    el("div", { class: "options" }, ...rivers.map(riverOption)), riversLeft,
-    el("div", { class: "actions" }, next));
+  const first = step("Step 1 of 3", [riversTitle], riversWhy,
+    el("div", { class: "options" }, ...rivers.map((river) => riverOption(river, { others: false }))), riversLeft,
+    el("div", { class: "actions" }, toRatings));
   // Step 2: the default ideal conditions.
   const ratingsLeft = said();
-  const back = el("button", { type: "button", class: "secondary" }, "Back");
-  const finish = el("button", { type: "button", class: "primary" }, "Finish");
+  const toRivers = button("Back", "secondary"), toDates = button("Next");
   const ratingsTitle = el("span"), about = el("ul", { class: "about" });
-  const second = step("Step 2 of 2", [ratingsTitle], about, ...defaultSets(), ratingsLeft,
-    el("div", { class: "actions" }, back, finish));
-  dialog.append(first, second);
+  const second = step("Step 2 of 3", [ratingsTitle], about, ...defaultSets(), ratingsLeft,
+    el("div", { class: "actions" }, toRivers, toDates));
+  // Step 3: the dates they're not available.
+  const allAway = button("Set all dates unavailable", "secondary"), clear = button("Clear dates", "secondary danger");
+  ask(clear, "Clear every date on this calendar?", "Clear", () => { state.away.clear(); edited(); });
+  allAway.addEventListener("click", setAllAway);
+  const toBack = button("Back", "secondary"), finish = button("Finish");
+  const datesTitle = el("span"), datesWhy = el("p"), months = el("div", { class: "months" });
+  calendar(months, { launches: false });
+  const third = step("Step 3 of 3", [datesTitle], datesWhy, el("div", { class: "buttons" }, allAway, clear), months,
+    el("div", { class: "actions" }, toBack, finish));
+  dialog.append(first, second, third);
   const go = (to) => {
     guideStep = to;
-    first.hidden = to !== 1;
-    second.hidden = to !== 2;
+    [first, second, third].forEach((section, index) => { section.hidden = to !== index + 1; });
+    dialog.classList.toggle("wide", to === 3);
     dialog.classList.remove("missing");
     riversLeft.hidden = ratingsLeft.hidden = true;
     dialog.scrollTop = 0;
-    (to === 1 ? first.querySelector(".option") : second.querySelector(".rate"))?.focus();
+    [first.querySelector(".option"), second.querySelector(".rate"), finish][to - 1]?.focus();
   };
-  next.addEventListener("click", () => {
+  toRatings.addEventListener("click", () => {
     if (chosen().length === 0) { riversLeft.hidden = false; return; }
     go(2);
   });
-  back.addEventListener("click", () => go(1));
-  finish.addEventListener("click", () => {
-    if (ratedAll()) { guideStep = null; dialog.close(); return; }
+  toRivers.addEventListener("click", () => go(1));
+  toBack.addEventListener("click", () => go(2));
+  toDates.addEventListener("click", () => {
+    if (ratedAll()) { go(3); return; }
     // What's left, and the rows still blank in red.
     dialog.classList.add("missing");
     ratingsLeft.replaceChildren("Every row marked ", el("span", { class: "required" }, "*"), " needs a rating:",
@@ -1228,11 +1265,14 @@ function guide() {
     ratingsLeft.hidden = false;
     (dialog.querySelector(".ratings .blank") ?? ratingsLeft).scrollIntoView({ behavior: "smooth", block: "center" });
   });
-  // It can't be closed until both steps are done: Escape does nothing, and if the
-  // browser closes it anyway, it opens again.
+  finish.addEventListener("click", () => { guideStep = null; dialog.close(); });
+  // It can't be closed until the rivers and conditions are done: Escape does
+  // nothing, and if the browser closes it anyway, it opens again.
   dialog.addEventListener("cancel", (event) => event.preventDefault());
   dialog.addEventListener("close", () => { if (guideStep !== null && needsGuide()) dialog.showModal(); });
   syncs.push(() => {
+    clear.hidden = "asking" in clear.dataset;
+    clear.disabled = state.away.size === 0;
     if (!dialog.open) return;
     // A tab deleted or locked meanwhile has nothing left to guide.
     if (mode() !== "applicant" || !prefsEditable()) { guideStep = null; dialog.close(); return; }
@@ -1247,13 +1287,68 @@ function guide() {
     about.replaceChildren(
       el("li", {}, "Rate how good each flow, temperature and launch weekday would be for ", named(who), ". max-float compares these with each launch date's ",
         el("strong", {}, "typical (average) historical"), " conditions from past years, which don't guarantee what will happen this year."),
-      el("li", {}, el("strong", {}, "No"), " entirely excludes dates that typically have that condition. Most folks select No for Flow: ", el("strong", {}, "not running"), "."),
-      el("li", {}, "Every weekday starts as Ideal. Select No for any weekday ", named(who), " can't launch on."),
-      el("li", {}, "Priority is how much better odds, flow and temperatures each count against the others."),
-      el("li", {}, "These are only defaults for all of ", named(who, "'s"), " rivers. They can be updated until the team locks in, and each river can be rated on its own in its box under individual river preferences."));
+      el("li", {}, "Selecting \u201cNo\u201d will entirely exclude dates that typically have that condition, e.g., most people will probably want to select \u201cNo\u201d for Flow = \u201cnot running\u201d."),
+      el("li", {}, "These are ", named(who, "'s"), " default preferences for all rivers. ", named(who, "'s"),
+        " preferences for each individual river can be updated in the \u201cIndividual river preferences\u201d section."),
+      el("li", {}, named(who, "'s"), " preference settings can be updated at any time until the team locks in to get their dates."));
+    datesTitle.replaceChildren("When is ", named(who), " not available?");
+    datesWhy.replaceChildren("Select the dates ", named(who), " ", el("strong", {}, "is not"), " available this season.");
     dialog.showModal();
     go(chosen().length === 0 ? 1 : 2);
   };
+}
+
+// Choosing a river that shares its lottery with another chosen one: a pop-up
+// asks which river each of the application's choices is for, or to drop the
+// river just chosen.
+let askSplit = () => {};
+function splitPopup() {
+  const dialog = document.getElementById("split");
+  let group = null, added = null;
+  const title = el("h2", { id: "split-title" }), text = el("p"), place = el("div", { class: "split" });
+  const left = el("div", { class: "left", role: "alert", hidden: true }, "Check which river each choice is for.");
+  const drop = el("button", { type: "button", class: "secondary" }), save = el("button", { type: "button", class: "primary" }, "Save");
+  dialog.append(title, text, place, left, el("div", { class: "actions" }, drop, save));
+  dialog.addEventListener("cancel", (event) => event.preventDefault());
+  drop.addEventListener("click", () => {
+    state.rivers[added.name].on = false;
+    for (const river of group) state.rivers[river.name].slots = null;
+    group = null;
+    dialog.close();
+    edited();
+  });
+  save.addEventListener("click", () => {
+    if (!placedAll(group)) { left.hidden = false; return; }
+    group = null;
+    dialog.close();
+  });
+  syncs.push(() => {
+    if (!dialog.open || !group) return;
+    checkSplits(place);
+    if (placedAll(group)) left.hidden = true;
+  });
+  return (found, river) => {
+    group = found;
+    added = river;
+    const names = group.map((one) => `the ${one.name}`), count = group[0].choices;
+    title.textContent = `${group.map((one) => one.name).join(" and ")} share one lottery`;
+    text.replaceChildren(`You plan to apply for both ${listOf(names)}. These rivers share a single lottery application with ${count} choices, so you must decide how many of its launch dates you will dedicate to each river. Check which river each choice is for.`);
+    place.replaceChildren(splitGrid(group));
+    checkSplits(place);
+    left.hidden = true;
+    drop.textContent = `Don't apply for the ${river.name}`;
+    dialog.showModal();
+    place.querySelector("input")?.focus();
+  };
+}
+
+// Every date in the chosen rivers' seasons, or every river's before any is
+// chosen, marked unavailable, so the dates that are free can be cleared.
+function setAllAway() {
+  const on = chosen().length ? chosen() : rivers;
+  const from = on.map((river) => river.season_start).sort()[0], to = on.map((river) => river.season_end).sort().at(-1);
+  for (let day = Date.parse(from); day <= Date.parse(to); day += DAY) state.away.add(new Date(day).toISOString().slice(0, 10));
+  edited();
 }
 let openGuide = () => {};
 const maybeGuide = () => { if (needsGuide() && !document.getElementById("guide").open) openGuide(tab); };
@@ -1367,11 +1462,11 @@ function chip(river) {
 
 // The calendar of unavailable dates. An applicant's tab marks their own. The Team
 // tab shows everyone's, with how many are away on a day not everyone is.
-function calendar() {
+function calendar(root, { launches = true } = {}) {
   const starts = rivers.map((river) => river.season_start), ends = rivers.map((river) => river.season_end);
   const first = starts.reduce((a, b) => (a < b ? a : b)), last = ends.reduce((a, b) => (a > b ? a : b));
   const year = Number(first.slice(0, 4));
-  const root = document.getElementById("calendar");
+  const tell = launches ? showDay : () => {};
   const cells = [], months = [];
   // Marking days: a click or tap marks or clears one. With a mouse, dragging
   // across days marks or clears them all, as the first did, and a shift-click
@@ -1409,14 +1504,14 @@ function calendar() {
         if (event.shiftKey) edited(); else sync();
       });
       button.addEventListener("pointerenter", () => {
-        if (marking === null) { showDay(date); return; }
+        if (marking === null) { tell(date); return; }
         mark(date, marking);
         sync();
       });
-      button.addEventListener("focus", () => showDay(date));
+      button.addEventListener("focus", () => tell(date));
       button.addEventListener("click", (event) => {
         if (pressed === date) return;  // the press already marked it
-        showDay(date);
+        tell(date);
         if (!prefsEditable()) return;  // the Team tab, or locked in
         if (event.shiftKey && anchor) span(anchor.date, date, anchor.away);
         else {
@@ -1448,7 +1543,7 @@ function calendar() {
       const names = state.awayBy?.[date] ?? [];
       const away = state.away.has(date);
       const everyone = away && (mode() !== "team" || names.length === people);
-      const found = (byDate[date] ?? []).sort((a, b) => b.party_odds - a.party_odds);
+      const found = launches ? (byDate[date] ?? []).sort((a, b) => b.party_odds - a.party_odds) : [];
       button.className = "day";
       if (everyone) button.classList.add("away");
       else if (away) button.classList.add("some");
@@ -1458,6 +1553,7 @@ function calendar() {
       if (!everyone) {
         for (const launch of found) {
           const node = chip({ name: launch.river, code: launch.code });
+          node.classList.toggle("widened", launch.widened);
           node.insertAdjacentHTML("afterbegin", isLocked() ? PADLOCK.closed : PADLOCK.open);
           if (launch.locked_parties) node.append(el("span", { class: "others" }, String(launch.locked_parties)));
           // A tap on a launch tells about it without marking the day.
@@ -1469,7 +1565,7 @@ function calendar() {
       const who = names.length ? [`away: ${names.join(", ")}`] : [];
       button.setAttribute("aria-label", [date, away ? "unavailable" : null, ...who, ...aboutDay(date)].filter(Boolean).join(", "));
     }
-    if (shownDay) showDay(shownDay);
+    if (launches && shownDay) showDay(shownDay);
   });
 }
 
@@ -1484,7 +1580,7 @@ function aboutDay(date) {
       ? (choices.length === 1 ? `choice ${choices[0]} for ${listOf(mine.map((launch) => launch.applicant))}` : mine.map((launch) => `${launch.applicant}'s choice ${launch.choice}`).join(", "))
       : `choice ${one.choice}`;
     const others = one.locked_parties ? `, ${one.locked_parties} other team${one.locked_parties === 1 ? "" : "s"} locked in` : "";
-    return `${river}: ${choice}, ${percent(shownOdds(one))} odds, typically ${one.flow_typical} flow and ${one.temperature_typical}${others}`;
+    return `${river}: ${choice}, ${percent(shownOdds(one))} odds, typically ${one.flow_typical} flow and ${one.temperature_typical}${one.widened ? ", widened" : ""}${others}`;
   });
 }
 
@@ -1671,6 +1767,7 @@ function dateCell(launch) {
   const cell = el("td", { class: "date" });
   cell.innerHTML = PADLOCK.closed;
   cell.append(`${launch.weekday.slice(0, 3)} ${dateName(launch.date)}`);
+  if (launch.widened) cell.append(el("span", { class: "widened-tag" }, "widened"));
   return cell;
 }
 
@@ -1795,8 +1892,9 @@ function sample() {
     const button = el("button", { type: "button" });
     button.innerHTML = PADLOCK.open;
     button.append(`${launch.code} ${dateName(launch.date)}`);
+    if (launch.widened) { button.classList.add("widened"); button.append(el("span", { class: "widened-tag" }, "widened")); }
     button.style.setProperty("--river", colorOf(launch.river));
-    button.setAttribute("aria-label", `${launch.weekday} ${dateName(launch.date)} on the ${launch.river}`);
+    button.setAttribute("aria-label", `${launch.weekday} ${dateName(launch.date)} on the ${launch.river}${launch.widened ? ", widened" : ""}`);
     let tapped = false;
     button.addEventListener("pointerdown", (event) => { tapped = event.pointerType !== "mouse"; });
     button.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") reveal(button, launch); });
@@ -2130,6 +2228,7 @@ function warnings() {
     const parts = [];
     if (added.flow.length) parts.push(`flow to include ${added.flow.map((step) => scales.flow[step]).join(", ")}`);
     if (added.temperature.length) parts.push(`temperature to include ${added.temperature.map((step) => scales.temperature[step]).join(", ")}`);
+    if (added.weekday?.length) parts.push(`launch weekday to include ${added.weekday.map((step) => scales.weekdays[step]).join(", ")}`);
     lines.push(`${river}: too few launches matched to fill every choice. Widened ${parts.join(" and ")}.`);
   }
   for (const river of plan.unavailable) lines.push(`${river}: no launches when ${mode() === "team" ? "everyone's" : "you're"} free.`);
@@ -2179,6 +2278,9 @@ function sync() {
   }
   clear.hidden = !own || "asking" in clear.dataset;
   clear.disabled = !prefsEditable() || state.away.size === 0;
+  const allAway = document.getElementById("all-away");
+  allAway.hidden = !own;
+  allAway.disabled = !prefsEditable();
   // The list of launches, with its download, comes once the dates are locked in.
   const out = document.getElementById("out");
   const stale = out.hidden || out.classList.contains("stale");
@@ -2568,8 +2670,10 @@ async function begin() {
     document.getElementById("rivers").append(...rivers.map(riverRow));
     chooser();
     openGuide = guide();
+    askSplit = splitPopup();
     people();
-    calendar();
+    calendar(document.getElementById("calendar"));
+    document.getElementById("all-away").addEventListener("click", setAllAway);
     key();
     document.getElementById("done").addEventListener("click", finish);
     document.getElementById("download").addEventListener("click", download);

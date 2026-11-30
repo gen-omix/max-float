@@ -66,7 +66,7 @@ def body(**changes):
     return {
         "flow": flow(s3=1),
         "temperature": temperature(s2=1),
-        "priority": {"odds": 2, "flow": 2, "temperature": 2},
+        "priority": {"odds": 2, "flow": 2, "temperature": 2, "weekday": 2},
         "rivers": {"Salt": {}},
         "away": [],
     } | changes
@@ -127,7 +127,7 @@ def test_days_away_remove_the_launches_they_touch(client):
 def test_a_rivers_own_priority_is_used(client, monkeypatch):
     better = launch(1) | {"flow_years": [3, 3, 1], "odds": 0.3}
     monkeypatch.setattr(core, "launches", lambda: [launch(), better, launch(2)])
-    flow_only = {"odds": 0, "flow": 3, "temperature": 0}
+    flow_only = {"odds": 0, "flow": 3, "temperature": 0, "weekday": 0}
     own = {"rivers": {"Salt": {"priority": flow_only}}}
     dates = [
         row["date"]
@@ -136,13 +136,23 @@ def test_a_rivers_own_priority_is_used(client, monkeypatch):
     assert dates == ["2027-06-01", "2027-06-03", "2027-06-02"]
 
 
-def test_a_weekday_rated_no_removes_its_launches(client):
+def test_a_weekday_rated_no_removes_its_launches(client, monkeypatch):
     no_tuesday = {"weekday": [3, 0, 3, 3, 3, 3, 3]}
+    many = [launch(day) for day in range(10)]
+    monkeypatch.setattr(core, "launches", lambda: many)
     found = client.post("/api/plan", json=body(**no_tuesday)).json()
-    assert [row["date"] for row in found["launches"]] == ["2027-06-02"]
+    assert "Tuesday" not in {row["weekday"] for row in found["launches"]}
     own = {"rivers": {"Salt": no_tuesday}}
     found = client.post("/api/plan", json=body(**own)).json()
-    assert [row["date"] for row in found["launches"]] == ["2027-06-02"]
+    assert "Tuesday" not in {row["weekday"] for row in found["launches"]}
+
+
+def test_too_few_launches_widen_to_a_weekday_rated_no_and_mark_it(client):
+    no_tuesday = {"weekday": [3, 0, 3, 3, 3, 3, 3]}
+    found = client.post("/api/plan", json=body(**no_tuesday)).json()
+    assert found["widened"] == {"Salt": {"flow": [], "temperature": [], "weekday": [1]}}
+    marked = {row["weekday"]: row["widened"] for row in found["launches"]}
+    assert marked == {"Tuesday": True, "Wednesday": False}
 
 
 def test_a_plans_launches_link_to_their_lottery(client):
@@ -165,7 +175,9 @@ def test_a_rivers_own_categories_replace_the_partys(client):
 
 def test_a_river_with_no_matching_launch_is_widened_and_marked(client):
     found = client.post("/api/plan", json=body(flow=flow(s1=1))).json()
-    assert found["widened"] == {"Salt": {"flow": [2, 3], "temperature": []}}
+    assert found["widened"] == {
+        "Salt": {"flow": [2, 3], "temperature": [], "weekday": []}
+    }
     assert found["launches"][0]["widened"] is True
 
 
@@ -213,7 +225,7 @@ def person(**changes):
     return {
         "flow": flow(s3=3, s4=3),
         "temperature": temperature(s2=3),
-        "priority": {"odds": 2, "flow": 2, "temperature": 2},
+        "priority": {"odds": 2, "flow": 2, "temperature": 2, "weekday": 2},
         "rivers": {},
         "away": [],
     } | changes
@@ -267,7 +279,7 @@ def test_creating_a_party_gives_its_key_and_passes_the_clients_address(client, p
     assert response.json() == {"key": "new-key-of-words"}
     _, ip, minimum, rivers, name, applicant = parties[0]
     assert (ip, minimum, rivers, name) == ("203.0.113.9", None, {"Salt": 4}, "Gen")
-    assert applicant.priority == [2, 2, 2]
+    assert applicant.priority == [2, 2, 2, 2]
     assert applicant.flow == flow(s3=3, s4=3)
 
 
@@ -301,12 +313,12 @@ def test_an_applicant_saves_with_rows_not_rated_yet(client, parties):
     blank = person(
         flow=[None] * 7,
         temperature=[0] * 6,
-        priority={"odds": None, "flow": 3, "temperature": None},
+        priority={"odds": None, "flow": 3, "temperature": None, "weekday": None},
     )
     assert client.put(f"/api/party/{KEY}/applicants/Gen", json=blank).status_code == 200
     applicant = parties[-1][3]
     assert applicant.flow == [None] * 7
-    assert applicant.priority == [None, 3, None]
+    assert applicant.priority == [None, 3, None, None]
 
 
 def test_planning_or_done_before_rating_is_a_conflict(client, parties, monkeypatch):
@@ -333,14 +345,14 @@ def test_saving_the_team_and_an_applicant(client, parties):
         ).status_code
         == 200
     )
-    own = {"Salt": {"priority": {"odds": 3, "flow": 0, "temperature": 0}}}
+    own = {"Salt": {"priority": {"odds": 3, "flow": 0, "temperature": 0, "weekday": 0}}}
     response = client.put(
         f"/api/party/{KEY}/applicants/Gen", json=person(rivers=own, away=["2027-06-01"])
     )
     assert response.status_code == 200
     _, key, name, applicant = parties[1]
     assert (key, name) == (KEY, "Gen")
-    assert applicant.rivers["Salt"].priority == [3, 0, 0]
+    assert applicant.rivers["Salt"].priority == [3, 0, 0, 0]
     assert applicant.away == [D]
     assert applicant.weekday == [3] * 7
     weekend = person(weekday=[0, 0, 0, 0, 1, 3, 3])
