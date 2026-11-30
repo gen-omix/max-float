@@ -49,11 +49,15 @@ class Application(NamedTuple):
 
 def score(launch: sg.Launch, priority: sg.Priority | None = None) -> float:
     """A launch's score at a priority, by default its river's: its odds, flow match
-    and temperature match, each to the power of its share of the priority."""
+    and temperature match, each to the power of its share of the priority. Its
+    weekday match counts with its odds, as it scales what winning is worth, or on
+    its own with odds rated Not."""
     odds, flow, temperature = launch["priority"] if priority is None else priority
     total = odds + flow + temperature
+    weekday = launch.get("weekday_match", 1.0)
     return (
-        launch["odds"] ** (odds / total)
+        (launch["odds"] * weekday) ** (odds / total)
+        * (1.0 if odds else weekday)
         * launch["flow_match"] ** (flow / total)
         * launch["temperature_match"] ** (temperature / total)
     )
@@ -82,12 +86,12 @@ def won(launch: sg.Launch, held: int = 1) -> float:
 
 def value(launch: sg.Launch, priority: sg.Priority, held: int = 1) -> float:
     """What a launch is worth in the plan at a priority with `held` of the party's
-    applications: p·f^a·t^b, with p the party's odds of winning it and a and b
-    flow's and temperature's shares of the priority over odds', so that
-    1 − ∏(1 − value) over a plan is its chance of at least one permit in matching
-    conditions with all three rated the same. With one application it ranks
-    launches as `best` does. With odds rated Not each application is worth the
-    score, and odds only break ties. The
+    applications: p·f^a·t^b·d, with p the party's odds of winning it, a and b
+    flow's and temperature's shares of the priority over odds', and d its weekday
+    match, so that 1 − ∏(1 − value) over a plan is its chance of at least one
+    permit in matching conditions with all three rated the same and every weekday
+    Ideal. With one application it ranks launches as `best` does. With odds rated
+    Not each application is worth the score, and odds only break ties. The
     party's noise for the launch multiplies what each application is worth."""
     odds, flow, temperature = priority
     noise = launch.get("noise", 1.0)
@@ -97,6 +101,7 @@ def value(launch: sg.Launch, priority: sg.Priority, held: int = 1) -> float:
         (1 - (1 - min(1.0, diluted(launch, held) * noise)) ** held)
         * launch["flow_match"] ** (flow / odds)
         * launch["temperature_match"] ** (temperature / odds)
+        * launch.get("weekday_match", 1.0)
     )
 
 

@@ -29,6 +29,11 @@ Shares = Mapping[int, float]
 # beside Ideal.
 WIDENED_SHARE = 1 / 3
 
+# Every weekday with the same share, as the weekdays start.
+EVERY_WEEKDAY: Shares = {
+    step: 1 / len(config.WEEKDAYS) for step in range(len(config.WEEKDAYS))
+}
+
 READ = (
     "MATCH (n:Launch)-[:OF]->(r:River)-[:IN]->(l:Lottery) "
     "WHERE n.active AND n.river IN $rivers "
@@ -55,11 +60,13 @@ class Priority(NamedTuple):
 
 
 class Preferences(NamedTuple):
-    """The shares on each scale, and the priority."""
+    """The shares on each scale, the priority, and the shares of each weekday,
+    Monday first."""
 
     flow: Shares
     temperature: Shares
     priority: Priority = Priority(1, 1, 1)
+    weekday: Shares = EVERY_WEEKDAY
 
 
 class Considered(NamedTuple):
@@ -70,6 +77,7 @@ class Considered(NamedTuple):
     flow: Shares | None = None
     temperature: Shares | None = None
     priority: Priority | None = None
+    weekday: Shares | None = None
 
 
 class Party(NamedTuple):
@@ -91,7 +99,7 @@ class Party(NamedTuple):
 
 
 class Subgraph(NamedTuple):
-    """A party's launches, each with its flow and temperature matches, its river's
+    """A party's launches, each with its flow, temperature and weekday matches, its river's
     `priority`, the `party_priority`, the party's `noise` for it, and the
     `applicants` free for it who apply for its river. `widened` has
     the steps added for each river widened, and `unavailable` the rivers with no
@@ -163,6 +171,7 @@ def own(preferences: Preferences, river: Considered) -> Preferences:
         preferences.flow if river.flow is None else river.flow,
         preferences.temperature if river.temperature is None else river.temperature,
         preferences.priority if river.priority is None else river.priority,
+        preferences.weekday if river.weekday is None else river.weekday,
     )
 
 
@@ -172,6 +181,13 @@ def match(years: list[int], found: Shares) -> float:
     reading, or in a category with no share, counts 0."""
     most = max(found.values())
     return sum(found.get(step, 0) for step in years) / (most * len(years))
+
+
+def on_weekday(launch: Launch, found: Shares) -> float:
+    """How well a launch's weekday matches the weekday shares: its share over the
+    most any weekday has, so Ideal beside Ideal is 1 and OK beside Ideal a third.
+    A weekday with no share, rated No, is 0."""
+    return found.get(launch["date"].weekday(), 0) / max(found.values())
 
 
 def kept(launch: Launch, preferences: Preferences) -> bool:
@@ -263,13 +279,14 @@ def moved(found: Mapping[int, float], start: Sequence[float]) -> float:
 
 def unlike(preferences: Preferences) -> float:
     """How far preferences are from the typical ones, from 0 to 1: how much of the
-    flow shares, the temperature shares and the priority have moved, added up,
-    and 1 if that's more."""
+    flow shares, the temperature shares, the priority and the weekday shares have
+    moved, added up, and 1 if that's more."""
     return min(
         1.0,
         moved(preferences.flow, config.TYPICAL_FLOW)
         + moved(preferences.temperature, config.TYPICAL_TEMPERATURE)
-        + moved(dict(enumerate(preferences.priority)), config.TYPICAL_PRIORITY),
+        + moved(dict(enumerate(preferences.priority)), config.TYPICAL_PRIORITY)
+        + moved(preferences.weekday, config.DEFAULT_WEEKDAY),
     )
 
 
@@ -293,11 +310,12 @@ def noise(seed: int | None, launch: Launch, size: float) -> float:
 def subgraph(party: Party, launches: Iterable[Launch]) -> Subgraph:
     """A party's subgraph from the public graph's launches, which it doesn't change.
     A launch is left out if it's for a river the party isn't considering, if fewer
-    than `minimum` of the river's applicants are free for it, or if the river's
-    preferences don't keep it. Its applicants are those of the river's who are
-    free for it, so one who isn't gets other launches. A river they leave with no
-    launches is widened, as is one they leave with fewer than an application
-    can list, so that no choice goes unused."""
+    than `minimum` of the river's applicants are free for it, if it's on a weekday
+    the river's preferences rate No, or if they don't keep it. Its applicants are
+    those of the river's who are free for it, so one who isn't gets other
+    launches. A river they leave with no launches is widened, as is one they leave
+    with fewer than an application can list, so that no choice goes unused. Only
+    flow and temperature are widened: a weekday rated No stays left out."""
     open_launches: dict[str, list[tuple[Launch, list[str]]]] = {
         river: [] for river in party.rivers
     }
@@ -314,11 +332,15 @@ def subgraph(party: Party, launches: Iterable[Launch]) -> Subgraph:
             open_launches[launch["river"]].append((launch, applicants))
     out, widened, unavailable = [], {}, []
     for name, river in party.rivers.items():
-        found = open_launches[name]
+        preferences = own(party.preferences, river)
+        found = [
+            (launch, applicants)
+            for launch, applicants in open_launches[name]
+            if on_weekday(launch, preferences.weekday)
+        ]
         if not found:
             unavailable.append(name)
             continue
-        preferences = own(party.preferences, river)
         size = noise_size(preferences)
         caps = (party.caps or {}).get(name, {})
         free_launches = [launch for launch, _ in found]
@@ -343,6 +365,7 @@ def subgraph(party: Party, launches: Iterable[Launch]) -> Subgraph:
                 "temperature_match": match(
                     launch["temperature_years"], preferences.temperature
                 ),
+                "weekday_match": on_weekday(launch, preferences.weekday),
                 "priority": preferences.priority,
                 "party_priority": party.preferences.priority,
                 "noise": noise(party.seed, launch, size),

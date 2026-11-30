@@ -84,6 +84,8 @@ erDiagram
   }
   Party {
     string key_hash PK
+    string key
+    string link
     int minimum
     int seed
     datetime locked
@@ -97,6 +99,7 @@ erDiagram
     int[] flow
     int[] temperature
     int[] priority
+    int[] weekday
     datetime created
   }
   River }o--|| Lottery : "IN {season_start, season_end}"
@@ -109,7 +112,7 @@ erDiagram
   Applicant }o--o{ Day : "AWAY"
   Applicant }o--o{ Launch : "APPLIES {choice, applied}"
   Party }o--o{ River : "CONSIDERS {days}"
-  Applicant }o--o{ River : "PREFERS {flow, temperature, priority, slots}"
+  Applicant }o--o{ River : "PREFERS {flow, temperature, priority, weekday, slots}"
 ```
 
 | Node | What its properties mean |
@@ -119,8 +122,8 @@ erDiagram
 | Agency, Gauge, WeatherStation | Where a river's lottery and conditions come from. `id` is the USGS site number or NOAA station ID |
 | Day | A date and its weekday |
 | Launch | A river on a date: its expected `applications` and `permits`, its `odds` and their interval, and its conditions by year. See [Conditions](#conditions). `name` is its river's code and date, which the Neo4j console shows as its caption. `active` is false once it's no longer in the data files |
-| Party | Its `minimum`, null for one; the `seed` of its noise; when its applications were `locked` in, if they are; when it was `created` and `edited`; and `ip_hash` for its first `config.IP_HASH_DAYS` days |
-| Applicant | A person in a party, with their ratings for each step on each scale and for odds, flow and temperature, -1 for a row not rated yet, as a list can't hold null, when they joined, and when they were `done`, null if they've changed anything since. `party` is the party's `key_hash` |
+| Party | Its `key`, the team name, and its `link`, `config.SITE` and the key, in plain text; its `minimum`, null for one; the `seed` of its noise; when its applications were `locked` in, if they are; when it was `created` and `edited`; and `ip_hash` for its first `config.IP_HASH_DAYS` days |
+| Applicant | A person in a party, with their ratings for each step on each scale and for odds, flow and temperature, -1 for a row not rated yet, and for each weekday, Monday first, null for one saved before weekdays were rated, which reads as every weekday Ideal, as a list can't hold null, when they joined, and when they were `done`, null if they've changed anything since. `party` is the party's `key_hash` |
 
 | Relationship | Properties | Means |
 |---|---|---|
@@ -130,7 +133,7 @@ erDiagram
 | `(River)-[:NEAR]->(WeatherStation)` | | where the river's highs and lows are measured |
 | `(Launch)-[:OF]->(River)`, `(Launch)-[:ON]->(Day)` | | a launch is a river on a day |
 | `(Party)-[:CONSIDERS]->(River)` | `days` | the trip length the party set for a river, null for the river's longest |
-| `(Applicant)-[:PREFERS]->(River)` | `flow`, `temperature`, `priority`, `slots` | a river the applicant applies for, with their preferences for it where they differ from their own, each null where they don't, and where the river shares its lottery with another they chose, which of the application's choices are for it, from 0 |
+| `(Applicant)-[:PREFERS]->(River)` | `flow`, `temperature`, `priority`, `weekday`, `slots` | a river the applicant applies for, with their preferences for it where they differ from their own, each null where they don't, and where the river shares its lottery with another they chose, which of the application's choices are for it, from 0 |
 | `(Applicant)-[:IN]->(Party)` | | |
 | `(Applicant)-[:AWAY]->(Day)` | | a day marked off |
 | `(Applicant)-[:APPLIES]->(Launch)` | `choice`, `applied` | the team's plan, saved with the party; `applied` once the team has locked its dates in |
@@ -188,20 +191,24 @@ Flow and temperature are ordinal scales. Each launch stores its category for eve
 
 ### Matching preferences
 
-Preferences are ratings, stored as each step's rating in order on each scale, and the priority's for odds, flow and temperature: 0 to 3, for No, OK, Good and Ideal, or Not, Some, More and Most, from `config.RATINGS` and `config.PRIORITY_RATINGS`. A row's share is its rating over its set's total, `subgraph.shares`, and a priority rated all Not shares equally.
+Preferences are ratings, stored as each step's rating in order on each scale, each weekday's from Monday, and the priority's for odds, flow and temperature: 0 to 3, for No, OK, Good and Ideal, or Not, Some, More and Most, from `config.RATINGS` and `config.PRIORITY_RATINGS`. A row's share is its rating over its set's total, `subgraph.shares`, and a priority rated all Not shares equally.
 
 A launch is left out of a party's subgraph when its `flow_typical` or `temperature_typical` has no share. Typical is the test because a launch's categories vary by year: on the typical categories, requiring every past year to have a share would leave the Rio Chama 1 launch and the Salt none, while typical keeps 29 of 30 and 49 of 76.
 
-For a launch that's left, its flow match f is the mean over past years of the share of that year's flow category, over the most any flow category has, and its temperature match t the same for temperature. So a launch that was in the best rated category every year matches fully, and a year with no reading or in a category rated No counts 0. They're separate so that the priority can weigh them separately, which gives up their correlation year by year: hot years melt out early.
+A launch is also left out when its weekday has no share, so No leaves out every launch on that day. Widening never adds a weekday back: a river short of launches is widened in flow and temperature only.
 
-Each applicant rates each row, and only an applicant who has rated every row, with at least one flow and one temperature category above No, is rated: `core.rated`. Until they are, their tab has no plan, they can't be done, and their ratings don't count in the party's. Each applicant chooses the rivers they apply for, none to start with, and has a PREFERS relationship to each. The party's rivers are the ones any applicant chose. Any preference an applicant changes for one river is stored on their PREFERS relationship to it and replaces their value for that river only. The party's preferences are the means of its rated applicants' shares, category by category and part by part, so each applicant counts the same however many rows they rate highly. With no one rated they're `config.TYPICAL_FLOW`, `TYPICAL_TEMPERATURE` and `TYPICAL_PRIORITY`, which nothing starts at, and the party has no plan to show until someone is. A launch uses its own river's values. An applicant who chose rivers sharing a lottery gives each of its application's choices to one of them, and can't be done until every choice has a river: `core.split`. Once they have, the plan gives each of those rivers no more of their applications than they gave it, through a node for each between their application and the launches: `core.caps` and `plan.network`. An applicant's own plan has their own odds of at least one permit, from only their applications: `core.own_odds`.
+For a launch that's left, its weekday match d is its weekday's share over the most any weekday has, so 1 for Ideal beside Ideal and a third for OK, and d multiplies what the launch is worth: `plan.value` is w·f^a·t^b·d, and `plan.score` counts d with the odds, or on its own with odds rated Not, so that `best` still ranks as one application's value does. Weekdays start Ideal, `config.DEFAULT_WEEKDAY`, so d is 1 until someone changes them, and they count in the noise's `unlike` like the other sets.
+
+Its flow match f is the mean over past years of the share of that year's flow category, over the most any flow category has, and its temperature match t the same for temperature. So a launch that was in the best rated category every year matches fully, and a year with no reading or in a category rated No counts 0. They're separate so that the priority can weigh them separately, which gives up their correlation year by year: hot years melt out early.
+
+Each applicant rates each row, and only an applicant who has rated every row, with at least one flow, one temperature and one weekday above No, is rated: `core.rated`. Weekdays are never blank, as they start Ideal. Until they are, their tab has no plan, they can't be done, and their ratings don't count in the party's. Each applicant chooses the rivers they apply for, none to start with, and has a PREFERS relationship to each. The party's rivers are the ones any applicant chose. Any preference an applicant changes for one river is stored on their PREFERS relationship to it and replaces their value for that river only. The party's preferences are the means of its rated applicants' shares, category by category and part by part, so each applicant counts the same however many rows they rate highly. With no one rated they're `config.TYPICAL_FLOW`, `TYPICAL_TEMPERATURE` and `TYPICAL_PRIORITY`, which nothing starts at, and the party has no plan to show until someone is. A launch uses its own river's values. An applicant who chose rivers sharing a lottery gives each of its application's choices to one of them, and can't be done until every choice has a river: `core.split`. Once they have, the plan gives each of those rivers no more of their applications than they gave it, through a node for each between their application and the launches: `core.caps` and `plan.network`. An applicant's own plan has their own odds of at least one permit, from only their applications: `core.own_odds`.
 
 ## Keys
 
 - An adjective, a color and an animal, some of them mythical, e.g. `salty-orange-otters` or `sparkly-dandelion-cows`: a word from each of `adjectives.txt`, `colors.txt` and `animals.txt`, in `config.KEY_LISTS`. 335 × 184 × 255 ≈ 15.7 million keys, few enough for two parties to draw one, so a new party draws again until its key is one no party has.
 - Parties made before have four words from the EFF long wordlist, e.g. `otter-canyon-cobble-ferry`, and those keys still open them.
 - The page calls a key the party's team name. The page's URL is `/{key}`. Anyone with the link can edit the plan. No accounts, no passwords. A key has three or four words joined by hyphens, so the route tells one from any other path.
-- The graph stores `HMAC-SHA256(key, server secret)`, never the key, so a copy of the database opens no party.
+- A party is matched by `HMAC-SHA256(key, server secret)`, its `key_hash`. It also holds its `key` and `link` in plain text, so whoever looks after the graph can open any team from the Neo4j console, and so can anyone with a copy of the database. A party made before parties held them is given them the next time anyone opens it: `party.read`.
 - `graph/party.py` is the only module that matches Party or Applicant, every function in it takes the key, and every value reaches Cypher as a parameter. The secret is `MAX_FLOAT_SECRET`, from the environment or the Neo4j credentials file.
 - At most `config.NEW_PARTIES_PER_WEEK` new parties a week from one IP. A new Party holds `ip_hash`, `HMAC-SHA256(IP, server secret)`. The limit counts the parties with that hash created in the last 7 days, and `ip_hash` is removed once its party is 7 days old. A week is too long to count in memory, because a restart or deploy would reset the count.
 
@@ -294,7 +301,7 @@ With only normal or better flow and mild or warmer temperature rated above No, t
 
 ## Looking after parties
 
-`python -m max_float.graph.admin` works on parties by the address that made them. The graph holds an address only as a hash, and only for a party's first `config.IP_HASH_DAYS` days, so it can't show IPs: `find` gives each party's address hash, and every other command takes an IP or one of those hashes. It needs the service's `MAX_FLOAT_SECRET`, as an IP's hash depends on it. It never shows a key.
+`python -m max_float.graph.admin` works on parties by the address that made them. The graph holds an address only as a hash, and only for a party's first `config.IP_HASH_DAYS` days, so it can't show IPs: `find` gives each party's address hash, and every other command takes an IP or one of those hashes. It needs the service's `MAX_FLOAT_SECRET`, as an IP's hash depends on it. It never shows a key, though the graph now holds them.
 
 ```bash
 uv run python -m max_float.graph.admin find gen           # parties with an applicant whose name contains "gen"

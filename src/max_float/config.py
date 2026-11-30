@@ -417,6 +417,20 @@ TYPICAL_FLOW = (0, 0, 2, 3, 3, 2, 0)
 TYPICAL_TEMPERATURE = (1, 2, 2, 2, 2, 1)
 TYPICAL_PRIORITY = (1, 1, 1)
 
+# The weekdays a launch can be on, Monday first as Python numbers them. Unlike the
+# other scales, every applicant's weekday ratings start at DEFAULT_WEEKDAY, every
+# day Ideal, which is also the typical preference noise is measured from.
+WEEKDAYS = (
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+)
+DEFAULT_WEEKDAY = (3, 3, 3, 3, 3, 3, 3)
+
 # Odds, from 0 to 1, are rounded to this many decimal places wherever they are
 # written or returned. 4 is a hundredth of a percent.
 ODDS_DIGITS = 4
@@ -433,6 +447,9 @@ KEY_LISTS = tuple(
 # once it's IP_HASH_DAYS old.
 NEW_PARTIES_PER_WEEK = 3
 IP_HASH_DAYS = 7
+
+# Where the service runs. A party's link, stored on its node, is this and its key.
+SITE = "https://maxfloat.gen-omix.com"
 
 # Credentials come from the environment. Where one is missing, it is read from
 # the file here, if set: a JSON object or KEY=VALUE lines, like the file Neo4j

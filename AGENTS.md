@@ -21,9 +21,9 @@ Pick the river permit launch dates your team should apply for.
 - **team name**: the three words that open a team's plan, an adjective, a color and an animal, e.g. `salty-orange-otters`, and end its address. A team made before has four, e.g. `otter-canyon-cobble-ferry`. The code, the API and the graph still call it the **key**.
 - **done**: an applicant who has pressed Done on their tab since they last changed anything.
 - **minimum**: how many of a river's applicants must be free for a launch. One unless set higher, so an applicant who isn't free for a launch the others apply for gets the best ones they are free for.
-- **preferences**: the ratings for flow, for temperature and for the priority. Set for the party, or for one river.
-- **ratings**: for each flow and temperature category, No, OK, Good or Ideal, and for odds, flow and temperature, how much each matters: Not, Some, More or Most. A row's **share** is its rating over its set's total. No leaves out every launch typically in that category. Every row starts blank.
-- **rated**: an applicant who has rated every row, with at least one flow and one temperature category above No. Only then does their tab show a draft, can they be done, and do their preferences count in the team's.
+- **preferences**: the ratings for flow, for temperature, for each launch weekday and for the priority. Set for the party, or for one river.
+- **ratings**: for each flow and temperature category and each weekday, No, OK, Good or Ideal, and for odds, flow and temperature, how much each matters: Not, Some, More or Most. A row's **share** is its rating over its set's total. No leaves out every launch typically in that category, or on that weekday. Every row starts blank, except the weekdays, which start Ideal.
+- **rated**: an applicant who has rated every row, with at least one flow and one temperature category and one weekday above No. Only then does their tab show a draft, can they be done, and do their preferences count in the team's.
 - **priority**: the ratings of odds, flow and temperature, which weigh them among the launches left after the checks.
 - **widened**: a river whose rated categories left fewer launches than an application can list, so its plan adds the nearest categories until they're enough, or there are none nearer, with a warning.
 - **odds**: the probability of winning, from 0 to 1. Shown as a percentage, or — with no lottery history. Other parties' locked-in applications for a launch count in its odds, and a party's own share them.

@@ -201,16 +201,18 @@ def history(launch: sg.Launch) -> list[dict[str, object]]:
 
 
 def row(launch: sg.Launch, application: Application, held: int, widened: bool) -> dict:
-    """An application for the page: its launch and its lottery, with the typical categories by
-    name, its history, who applies for it, its place on their application, its
-    odds as one of the party's `held` for the launch, and the party's odds of
-    winning the launch with them all."""
+    """An application for the page: its launch and its lottery, with the link to
+    the lottery's permit page, the typical categories by name, its history, who
+    applies for it, its place on their application, its odds as one of the
+    party's `held` for the launch, and the party's odds of winning the launch with
+    them all."""
     flow = sg.typical(launch["flow_years"])
     temperature = sg.typical(launch["temperature_years"])
     return {
         "river": launch["river"],
         "code": launch["code"],
         "lottery": launch["lottery"],
+        "lottery_url": config.RECREATION_GOV_PERMIT.format(ridb_id=launch["lottery"]),
         "date": launch["date"],
         "weekday": launch["date"].strftime("%A"),
         "odds": round(diluted(launch, held), config.ODDS_DIGITS),
@@ -327,11 +329,12 @@ def caps(stored: party.Party) -> dict[str, dict[str, int]]:
 
 def rated(person: party.Applicant) -> bool:
     """Whether an applicant has rated every row of their preferences for all
-    rivers, with at least one flow and one temperature category above No."""
+    rivers, with at least one flow, one temperature and one weekday above No."""
     return (
         sg.rated(person.flow)
         and sg.rated(person.temperature)
         and sg.rated(person.priority, scale=False)
+        and sg.rated(person.weekday)
     )
 
 
@@ -348,6 +351,7 @@ def for_team(stored: party.Party) -> sg.Party:
             sg.mean_shares([person.flow for person in people]),
             sg.mean_shares([person.temperature for person in people]),
             sg.mean_priority([person.priority for person in people]),
+            sg.mean_shares([person.weekday for person in people]),
         )
     else:
         preferences = sg.Preferences(
@@ -367,6 +371,7 @@ def for_team(stored: party.Party) -> sg.Party:
             river_mean("flow", people, owns, sg.mean_shares),
             river_mean("temperature", people, owns, sg.mean_shares),
             river_mean("priority", people, owns, sg.mean_priority),
+            river_mean("weekday", people, owns, sg.mean_shares),
         )
     return sg.Party(
         preferences,
@@ -410,9 +415,10 @@ def party_view(key: str) -> dict[str, object] | None:
     if stored is None:
         return None
     seen = for_team(stored)
-    flows, temperatures = (
+    flows, temperatures, weekdays = (
         len(config.FLOW_CATEGORIES),
         len(config.TEMPERATURE_CATEGORIES),
+        len(config.WEEKDAYS),
     )
     return {
         "key": key,
@@ -423,11 +429,13 @@ def party_view(key: str) -> dict[str, object] | None:
                 "flow": person.flow,
                 "temperature": person.temperature,
                 "priority": priority_of(person.priority),
+                "weekday": list(person.weekday),
                 "rivers": {
                     river: {
                         "flow": own.flow,
                         "temperature": own.temperature,
                         "priority": priority_of(own.priority),
+                        "weekday": own.weekday,
                         "slots": own.slots,
                     }
                     for river, own in person.rivers.items()
@@ -442,11 +450,13 @@ def party_view(key: str) -> dict[str, object] | None:
             "flow": shares_of(seen.preferences.flow, flows),
             "temperature": shares_of(seen.preferences.temperature, temperatures),
             "priority": priority_of(seen.preferences.priority),
+            "weekday": shares_of(seen.preferences.weekday, weekdays),
             "rivers": {
                 river: {
                     "flow": shares_of(considered.flow, flows),
                     "temperature": shares_of(considered.temperature, temperatures),
                     "priority": priority_of(considered.priority),
+                    "weekday": shares_of(considered.weekday, weekdays),
                 }
                 for river, considered in seen.rivers.items()
             },

@@ -128,6 +128,34 @@ def test_row_names_the_typical_categories_and_who_applies():
     assert (found["applicant"], found["choice"]) == ("Gen", 2)
 
 
+def test_row_links_to_its_lotterys_permit_page():
+    found = core.row(
+        launch("Salt", 0, 0.2, lottery=249275),
+        Application("Gen", "Salt", D, 1),
+        1,
+        widened=False,
+    )
+    assert found["lottery_url"] == "https://www.recreation.gov/permits/249275"
+
+
+def test_for_team_averages_weekdays_and_a_rivers_own():
+    gen = applicant(
+        weekday=[0, 0, 0, 0, 3, 3, 3],
+        rivers={"Salt": party.Own(weekday=[3, 0, 0, 0, 0, 0, 0])},
+    )
+    sam = applicant()
+    seen = core.for_team(stored(applicants={"Gen": gen, "Sam": sam}))
+    assert seen.preferences.weekday == pytest.approx(
+        {step: 1 / 14 for step in range(4)}
+        | {step: 1 / 14 + 1 / 6 for step in (4, 5, 6)}
+    )
+    assert seen.rivers["Salt"].weekday == pytest.approx(
+        {0: 1 / 2 + 1 / 14} | {step: 1 / 14 for step in range(1, 7)}
+    )
+    no_weekdays = applicant(weekday=[0] * 7)
+    assert not core.rated(no_weekdays)
+
+
 def test_rows_share_a_launchs_odds_among_the_partys_applications_for_it():
     salt = launch("Salt", 0, 0.2, applications=10)
     applications = [Application(name, "Salt", D, 1) for name in ("Gen", "Sam", "Ada")]
@@ -396,8 +424,10 @@ def test_party_view_shows_the_party_with_its_preferences_averaged(graph):
     assert found["applicants"]["Gen"]["rivers"]["Salt"]["slots"] is None
     assert found["preferences"]["flow"] == [0, 0, 0.2, 0.3, 0.3, 0.2, 0]
     assert found["preferences"]["rivers"] == {
-        "Salt": {"flow": None, "temperature": None, "priority": None}
+        "Salt": {"flow": None, "temperature": None, "priority": None, "weekday": None}
     }
+    assert found["applicants"]["Gen"]["weekday"] == [3] * 7
+    assert found["preferences"]["weekday"] == [round(1 / 7, 4)] * 7
     assert found["locked"] is None
     assert core.party_view("some-other-key-words") is None
 
