@@ -89,6 +89,8 @@ def test_rivers_gives_the_scales_and_their_ratings(client):
     assert found["rivers"][0]["flow_starts"][0] == 200
     assert found["rivers"][0]["flow_typical"] == [3, 3]
     assert found["rivers"][0]["temperature_typical"] == [2, 2]
+    assert found["weekdays"][0] == "Monday" and len(found["weekdays"]) == 7
+    assert found["weekday_start"] == [3] * 7
 
 
 def test_plan_lists_only_the_launches_to_apply_for(client, monkeypatch):
@@ -134,6 +136,20 @@ def test_a_rivers_own_priority_is_used(client, monkeypatch):
     assert dates == ["2027-06-01", "2027-06-03", "2027-06-02"]
 
 
+def test_a_weekday_rated_no_removes_its_launches(client):
+    no_tuesday = {"weekday": [3, 0, 3, 3, 3, 3, 3]}
+    found = client.post("/api/plan", json=body(**no_tuesday)).json()
+    assert [row["date"] for row in found["launches"]] == ["2027-06-02"]
+    own = {"rivers": {"Salt": no_tuesday}}
+    found = client.post("/api/plan", json=body(**own)).json()
+    assert [row["date"] for row in found["launches"]] == ["2027-06-02"]
+
+
+def test_a_plans_launches_link_to_their_lottery(client):
+    found = client.post("/api/plan", json=body()).json()["launches"][0]
+    assert found["lottery_url"] == "https://www.recreation.gov/permits/1"
+
+
 def test_a_rivers_own_days_are_used_for_days_away(client):
     away = {"away": ["2027-06-03"], "rivers": {"Salt": {"days": 1}}}
     assert len(client.post("/api/plan", json=body(**away)).json()["launches"]) == 2
@@ -169,6 +185,10 @@ def test_a_river_with_no_matching_launch_is_widened_and_marked(client):
         {"rivers": {"Salt": {"days": 0}}},
         {"rivers": {"Salt": {"flow": flow()}}},
         {"away": ["not a date"]},
+        {"weekday": [0] * 7},
+        {"weekday": [3] * 6},
+        {"weekday": [3, 3, 3, 3, 3, 3, None]},
+        {"rivers": {"Salt": {"weekday": [0] * 7}}},
     ],
 )
 def test_bad_requests_are_refused(client, changes):
@@ -322,6 +342,11 @@ def test_saving_the_team_and_an_applicant(client, parties):
     assert (key, name) == (KEY, "Gen")
     assert applicant.rivers["Salt"].priority == [3, 0, 0]
     assert applicant.away == [D]
+    assert applicant.weekday == [3] * 7
+    weekend = person(weekday=[0, 0, 0, 0, 1, 3, 3])
+    client.put(f"/api/party/{KEY}/applicants/Gen", json=weekend)
+    assert parties[-1][3].weekday == [0, 0, 0, 0, 1, 3, 3]
+    parties.pop()
     assert client.delete(f"/api/party/{KEY}/applicants/Gen").status_code == 200
     assert parties[2] == ("remove", KEY, "Gen")
 

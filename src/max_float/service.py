@@ -49,6 +49,10 @@ FlowRatings = ratings(len(config.FLOW_CATEGORIES), blanks=True)
 TemperatureRatings = ratings(len(config.TEMPERATURE_CATEGORIES), blanks=True)
 RatedFlow = ratings(len(config.FLOW_CATEGORIES), blanks=False)
 RatedTemperature = ratings(len(config.TEMPERATURE_CATEGORIES), blanks=False)
+# Weekdays start Ideal, so they're never blank, and a request without them has
+# every weekday Ideal.
+RatedWeekday = ratings(len(config.WEEKDAYS), blanks=False)
+EVERY_WEEKDAY = list(config.DEFAULT_WEEKDAY)
 
 
 class Priority(BaseModel):
@@ -105,6 +109,7 @@ class Own(BaseModel):
     temperature: RatedTemperature | None = None
     priority: RatedPriority | None = None
     slots: Slots | None = None
+    weekday: RatedWeekday | None = None
 
     def stored(self) -> party.Own:
         return party.Own(
@@ -112,18 +117,20 @@ class Own(BaseModel):
             self.temperature,
             None if self.priority is None else self.priority.ratings(),
             self.slots,
+            self.weekday,
         )
 
 
 class ApplicantBody(BaseModel):
     """One applicant's settings: their ratings, None for rows not rated yet, any
-    ratings for one river, and their days away."""
+    ratings for one river, their days away, and their weekday ratings."""
 
     flow: FlowRatings
     temperature: TemperatureRatings
     priority: Priority
     rivers: dict[str, Own] = {}
     away: list[datetime.date] = []
+    weekday: RatedWeekday = EVERY_WEEKDAY
 
     def stored(self) -> party.Applicant:
         return party.Applicant(
@@ -132,6 +139,7 @@ class ApplicantBody(BaseModel):
             self.priority.ratings(),
             {river: own.stored() for river, own in self.rivers.items()},
             self.away,
+            weekday=self.weekday,
         )
 
 
@@ -157,6 +165,7 @@ class River(BaseModel):
     flow: RatedFlow | None = None
     temperature: RatedTemperature | None = None
     priority: RatedPriority | None = None
+    weekday: RatedWeekday | None = None
 
 
 class PlanRequest(BaseModel):
@@ -167,6 +176,7 @@ class PlanRequest(BaseModel):
     priority: RatedPriority
     rivers: dict[str, River]
     away: list[datetime.date] = []
+    weekday: RatedWeekday = EVERY_WEEKDAY
 
 
 UNRATED = "Rate every row of the preferences first."
@@ -208,8 +218,8 @@ def page() -> str:
 def rivers() -> dict[str, object]:
     """The rivers with their launch dates and the typical flow and temperature
     categories on each, the categories on each scale, where each temperature
-    category after "cold" starts in °F, and the ratings a category or a part of
-    the priority can have."""
+    category after "cold" starts in °F, the weekdays and the ratings they start
+    at, and the ratings a category or a part of the priority can have."""
     return {
         "rivers": [
             river
@@ -223,6 +233,8 @@ def rivers() -> dict[str, object]:
         "flow": config.FLOW_CATEGORIES,
         "temperature": config.TEMPERATURE_CATEGORIES,
         "temperature_starts": config.TEMPERATURE_STARTS,
+        "weekdays": config.WEEKDAYS,
+        "weekday_start": config.DEFAULT_WEEKDAY,
         "ratings": config.RATINGS,
         "priority_ratings": config.PRIORITY_RATINGS,
     }
@@ -238,6 +250,7 @@ def plan(request: PlanRequest) -> dict[str, object]:
                 sg.scale(request.flow),
                 sg.scale(request.temperature),
                 sg.priority(request.priority.ratings()),
+                sg.scale(request.weekday),
             ),
             {
                 name: sg.Considered(
@@ -247,6 +260,7 @@ def plan(request: PlanRequest) -> dict[str, object]:
                     None
                     if river.priority is None
                     else sg.priority(river.priority.ratings()),
+                    None if river.weekday is None else sg.scale(river.weekday),
                 )
                 for name, river in request.rivers.items()
             },

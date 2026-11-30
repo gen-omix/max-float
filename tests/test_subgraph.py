@@ -334,3 +334,37 @@ def test_a_rivers_launches_get_noise_sized_by_its_own_preferences():
     assert salt[0] == sg.noise(7, launch(), config.PLAN_NOISE)
     assert max(abs(each - 1) for each in salt) > 0.1
     assert max(abs(each - 1) for each in yampa) <= config.PLAN_NOISE_LEAST
+
+
+def test_a_weekday_rated_no_leaves_out_its_launches_and_is_never_widened():
+    week = [launch(date=D + datetime.timedelta(day)) for day in range(7)]
+    no_weekend = GOOD._replace(weekday=sg.scale([3, 3, 3, 3, 3, 0, 0]))
+    found = sg.subgraph(party(preferences=no_weekend), week)
+    assert {each["date"].weekday() for each in found.launches} == {0, 1, 2, 3, 4}
+    assert found.widened == {}
+    only_saturday = GOOD._replace(weekday=sg.scale([0, 0, 0, 0, 0, 3, 0]))
+    weekend = sg.subgraph(party(preferences=only_saturday), week[:4])
+    assert weekend.launches == [] and weekend.unavailable == ["Salt"]
+
+
+def test_a_launchs_weekday_match_is_its_share_over_the_most():
+    good_weekend = GOOD._replace(weekday=sg.scale([1, 1, 1, 1, 1, 3, 3]))
+    tuesday, saturday = launch(date=D), launch(date=D + datetime.timedelta(4))
+    found = sg.subgraph(party(preferences=good_weekend), [tuesday, saturday])
+    assert [each["weekday_match"] for each in found.launches] == pytest.approx(
+        [1 / 3, 1]
+    )
+    assert sg.subgraph(party(), [tuesday]).launches[0]["weekday_match"] == 1
+
+
+def test_a_rivers_own_weekdays_replace_the_partys():
+    tuesday = launch(date=D)
+    rivers = {"Salt": sg.Considered(weekday=sg.scale([3, 0, 3, 3, 3, 3, 3]))}
+    assert sg.subgraph(party(rivers=rivers), [tuesday]).launches == []
+    assert len(sg.subgraph(party(), [tuesday]).launches) == 1
+
+
+def test_weekdays_moved_from_every_day_ideal_count_as_unlike():
+    weekend = typical()._replace(weekday=sg.scale([0, 0, 0, 0, 0, 3, 3]))
+    assert sg.unlike(typical()) == 0
+    assert sg.unlike(weekend) == pytest.approx(5 / 7)

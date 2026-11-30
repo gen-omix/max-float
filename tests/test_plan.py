@@ -241,3 +241,21 @@ def test_an_applicants_split_caps_how_many_of_a_shared_lotterys_choices_each_riv
         {k: v for k, v in each.items() if k != "caps"} for each in yampa + lodore
     ]
     assert {each.river for each in plan.solve(uncapped)} == {"Yampa"}
+
+
+def test_a_weekdays_match_scales_what_a_launch_is_worth():
+    ideal, ok = (
+        launch("Salt", 0, 0.2),
+        launch("Salt", 1, 0.2) | {"weekday_match": 1 / 3},
+    )
+    assert plan.value(ok, EVEN) == pytest.approx(plan.value(ideal, EVEN) / 3)
+    assert plan.score(ok, EVEN) < plan.score(ideal, EVEN)
+    flow_only = FLOW
+    assert plan.score(ok, flow_only) == pytest.approx(plan.score(ideal, flow_only) / 3)
+
+
+def test_a_better_weekday_wins_over_slightly_better_odds():
+    weekday = launch("Salt", 0, 0.2) | {"weekday_match": 1 / 3}
+    weekend = launch("Salt", 1, 0.18)
+    chosen = plan.solve([weekday, weekend])
+    assert chosen[0].date == weekend["date"]

@@ -1,7 +1,8 @@
 """The party half of the graph: each party, its applicants with their preferences
 and days away, and its applications, read and written by key.
 
-A party is matched only by its key's hash, every value reaches Cypher as a
+A party is matched only by its key's hash, and holds its key and link in plain
+text so whoever looks after the graph can open it. Every value reaches Cypher as a
 parameter, and the public half is only read, except that a day away adds its Day
 when the graph has none.
 """
@@ -11,7 +12,7 @@ import hashlib
 import hmac
 import re
 import secrets
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from functools import cache
 from typing import NamedTuple
 
@@ -42,14 +43,16 @@ class Own(NamedTuple):
     temperature: list[int] | None = None
     priority: list[int] | None = None
     slots: list[int] | None = None
+    weekday: list[int] | None = None
 
 
 class Applicant(NamedTuple):
     """A person in a party: their ratings for each category on each scale in step
     order, and for odds, flow and temperature, None for a row not rated yet; the
     rivers they apply for with any ratings of their own for each; the days they
-    marked off; and when they said they were done, None if they've changed
-    anything since or never did."""
+    marked off; when they said they were done, None if they've changed anything
+    since or never did; and their ratings for each weekday, Monday first, which
+    start Ideal."""
 
     flow: list[int | None]
     temperature: list[int | None]
@@ -57,6 +60,7 @@ class Applicant(NamedTuple):
     rivers: dict[str, Own]
     away: list[datetime.date]
     done: datetime.datetime | None = None
+    weekday: Sequence[int | None] = config.DEFAULT_WEEKDAY
 
 
 class Application(NamedTuple):
@@ -110,16 +114,17 @@ FORGET_IPS = (
 )
 TAKEN = "MATCH (p:Party {key_hash: $key}) RETURN true AS taken LIMIT 1"
 CREATE = (
-    "CREATE (:Party {key_hash: $key, ip_hash: $ip, minimum: null, seed: $seed, "
-    "created: $now, edited: $now})"
+    "CREATE (:Party {key_hash: $key, key: $plain, link: $link, ip_hash: $ip, "
+    "minimum: null, seed: $seed, created: $now, edited: $now})"
 )
 READ_PARTY = (
     "MATCH (p:Party {key_hash: $key}) "
     "OPTIONAL MATCH (p)-[c:CONSIDERS]->(r:River) "
     "RETURN p.minimum AS minimum, p.locked AS locked, p.created AS created, "
-    "p.edited AS edited, p.seed AS seed, "
+    "p.edited AS edited, p.seed AS seed, p.key AS plain, "
     "collect({river: r.name, days: c.days}) AS rivers"
 )
+NAME = "MATCH (p:Party {key_hash: $key}) SET p.key = $plain, p.link = $link"
 SEED = (
     "MATCH (p:Party {key_hash: $key}) SET p.seed = coalesce(p.seed, $seed) "
     "RETURN p.seed AS seed"
@@ -128,10 +133,11 @@ READ_APPLICANTS = (
     "MATCH (a:Applicant {party: $key}) "
     "OPTIONAL MATCH (a)-[o:PREFERS]->(r:River) "
     "WITH a, collect({river: r.name, flow: o.flow, temperature: o.temperature, "
-    "priority: o.priority, slots: o.slots}) AS rivers "
+    "priority: o.priority, slots: o.slots, weekday: o.weekday}) AS rivers "
     "OPTIONAL MATCH (a)-[:AWAY]->(d:Day) "
     "RETURN a.name AS name, a.flow AS flow, a.temperature AS temperature, "
-    "a.priority AS priority, a.created AS created, a.done AS done, rivers, "
+    "a.priority AS priority, a.weekday AS weekday, a.created AS created, "
+    "a.done AS done, rivers, "
     "collect(d.date) AS away ORDER BY created"
 )
 READ_APPLICATIONS = (
@@ -151,7 +157,7 @@ SAVE_APPLICANT = (
     "MERGE (a:Applicant {party: $key, name: $name}) ON CREATE SET a.created = $now "
     "MERGE (a)-[:IN]->(p) "
     "SET a.flow = $flow, a.temperature = $temperature, a.priority = $priority, "
-    "a.done = null "
+    "a.weekday = $weekday, a.done = null "
     "WITH a OPTIONAL MATCH (a)-[o:PREFERS]->() DELETE o "
     "WITH DISTINCT a OPTIONAL MATCH (a)-[w:AWAY]->() DELETE w"
 )
@@ -159,7 +165,7 @@ SAVE_PREFERS = (
     "MATCH (a:Applicant {party: $key, name: $name}) UNWIND $rivers AS row "
     "MATCH (r:River {name: row.river}) MERGE (a)-[o:PREFERS]->(r) "
     "SET o.flow = row.flow, o.temperature = row.temperature, o.priority = row.priority, "
-    "o.slots = row.slots"
+    "o.slots = row.slots, o.weekday = row.weekday"
 )
 SAVE_AWAY = (
     "MATCH (a:Applicant {party: $key, name: $name}) UNWIND $days AS row "
@@ -258,6 +264,11 @@ def new_key() -> str:
     return "-".join(secrets.choice(found) for found in words())
 
 
+def link(key: str) -> str:
+    """A party's link: the page at its key."""
+    return f"{config.SITE}/{key}"
+
+
 def is_key(text: str) -> bool:
     """Whether text has the shape of a key, so the page's route can tell a key
     from any other path."""
@@ -304,7 +315,13 @@ def create(session: Session, ip: str) -> str:
         while tx.run(TAKEN, key=hashed(key)).single() is not None:
             key = new_key()
         tx.run(
-            CREATE, key=hashed(key), ip=hashed(ip), now=moment, seed=new_seed()
+            CREATE,
+            key=hashed(key),
+            plain=key,
+            link=link(key),
+            ip=hashed(ip),
+            now=moment,
+            seed=new_seed(),
         ).consume()
         return key
 
@@ -312,25 +329,39 @@ def create(session: Session, ip: str) -> str:
 
 
 def read(session: Session, key: str) -> Party | None:
-    """The party a key opens, or None if there is none."""
+    """The party a key opens, or None if there is none. A party made before
+    parties held their key and link is given them now. An applicant saved before
+    weekdays were rated has every weekday Ideal."""
     found = session.run(READ_PARTY, key=hashed(key)).single()
     if found is None:
         return None
+    if found.get("plain") is None:
+        session.execute_write(
+            lambda tx: tx.run(
+                NAME, key=hashed(key), plain=key, link=link(key)
+            ).consume()
+        )
     applicants = {}
     for record in session.run(READ_APPLICANTS, key=hashed(key)):
+        weekday = unblank(record.get("weekday"))
         applicants[record["name"]] = Applicant(
             unblank(record["flow"]),
             unblank(record["temperature"]),
             unblank(record["priority"]),
             {
                 row["river"]: Own(
-                    row["flow"], row["temperature"], row["priority"], row.get("slots")
+                    row["flow"],
+                    row["temperature"],
+                    row["priority"],
+                    row.get("slots"),
+                    row.get("weekday"),
                 )
                 for row in record["rivers"]
                 if row["river"] is not None
             },
             sorted(native(day) for day in record["away"]),
             native(record["done"]),
+            config.DEFAULT_WEEKDAY if weekday is None else weekday,
         )
     applications = [
         Application(
@@ -404,6 +435,7 @@ def save_applicant(session: Session, key: str, name: str, applicant: Applicant) 
                 flow=blank(applicant.flow),
                 temperature=blank(applicant.temperature),
                 priority=blank(applicant.priority),
+                weekday=blank(applicant.weekday),
             )
         )
         tx.run(SAVE_PREFERS, **who, rivers=rivers).consume()

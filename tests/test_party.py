@@ -284,8 +284,10 @@ def test_save_applicant_writes_their_ratings_rivers_and_days():
             "temperature": None,
             "priority": None,
             "slots": [0, 2],
+            "weekday": None,
         }
     ]
+    assert saved["weekday"] == list(config.DEFAULT_WEEKDAY)
     assert session.params(party.SAVE_AWAY)["days"] == [
         {"date": D, "weekday": "Tuesday"},
         {"date": D + datetime.timedelta(5), "weekday": "Sunday"},
@@ -362,7 +364,7 @@ def test_applied_counts_other_parties_locked_applications():
     assert session.calls[-1][1]["key"] == ""
 
 
-def test_every_statement_run_is_a_fixed_one_and_never_carries_a_key():
+def test_every_statement_run_is_a_fixed_one_and_carries_a_key_only_to_store_it():
     session = Session({party.NEW_PARTIES: [{"n": 0}], party.UNLOCKED: [{"n": 1}]})
     key = party.create(session, "203.0.113.9")
     party.read(session, key)
@@ -380,7 +382,78 @@ def test_every_statement_run_is_a_fixed_one_and_never_carries_a_key():
     for statement, params in session.calls:
         assert statement in STATEMENTS
         assert key not in statement
-        assert key not in str(params)
+        matched = {name: value for name, value in params.items() if name == "key"}
+        assert key not in str(matched)
+        if key in str(params):
+            assert statement in (party.CREATE, party.NAME)
+            assert params["plain"] == key
+            assert params["link"] == f"{config.SITE}/{key}"
+
+
+def test_a_new_party_holds_its_key_and_link():
+    session = Session({party.NEW_PARTIES: [{"n": 0}]})
+    key = party.create(session, "203.0.113.9")
+    made = session.params(party.CREATE)
+    assert made["key"] == party.hashed(key)
+    assert (made["plain"], made["link"]) == (key, party.link(key))
+    assert "key: $plain, link: $link" in party.CREATE
+
+
+def test_read_gives_a_party_made_before_its_key_and_link_once():
+    when = datetime.datetime(2026, 11, 14, 12, tzinfo=datetime.UTC)
+    row = {
+        "minimum": None,
+        "locked": None,
+        "created": Date(when),
+        "edited": Date(when),
+        "seed": 1,
+        "rivers": [],
+    }
+    old = Session({party.READ_PARTY: [row | {"plain": None}]})
+    party.read(old, KEY)
+    assert old.params(party.NAME) == {
+        "key": party.hashed(KEY),
+        "plain": KEY,
+        "link": "https://maxfloat.gen-omix.com/salty-orange-otters",
+    }
+    named = Session({party.READ_PARTY: [row | {"plain": KEY}]})
+    party.read(named, KEY)
+    assert party.NAME not in named.ran()
+
+
+def test_an_applicant_saved_before_weekdays_has_every_weekday_ideal():
+    when = datetime.datetime(2026, 11, 14, 12, tzinfo=datetime.UTC)
+    person = {
+        "name": "Gen",
+        "done": None,
+        "flow": [0, 0, 2, 3, 3, 2, 0],
+        "temperature": [0, 2, 3, 3, 2, 0],
+        "priority": [3, 3, 3],
+        "rivers": [],
+        "away": [],
+    }
+    session = Session(
+        {
+            party.READ_PARTY: [
+                {
+                    "minimum": None,
+                    "locked": None,
+                    "created": Date(when),
+                    "edited": Date(when),
+                    "seed": 1,
+                    "plain": KEY,
+                    "rivers": [],
+                }
+            ],
+            party.READ_APPLICANTS: [
+                person,
+                person | {"name": "Sam", "weekday": [0, 0, 0, 0, 3, 3, 3]},
+            ],
+        }
+    )
+    found = party.read(session, KEY)
+    assert list(found.applicants["Gen"].weekday) == [3] * 7
+    assert found.applicants["Sam"].weekday == [0, 0, 0, 0, 3, 3, 3]
 
 
 def test_an_address_is_hashed_unless_it_already_is():

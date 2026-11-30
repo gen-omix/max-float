@@ -207,6 +207,24 @@
   dialog.alert p { margin: 0 0 8px; }
   dialog.alert ul { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 4px; }
   dialog.alert .actions { display: flex; justify-content: flex-end; }
+  /* Opening your own tab before choosing rivers and rating the default ideal
+     conditions: a guide over the page, a step at a time, until both are done. */
+  dialog.guide {
+    width: min(640px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 22px 24px;
+    color: var(--ink); background: var(--surface); border: 2px solid var(--accent); border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(11, 11, 11, 0.3);
+  }
+  dialog.guide::backdrop { background: rgba(11, 11, 11, 0.45); }
+  dialog.guide .count { margin: 0 0 2px; color: var(--muted); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  dialog.guide h2 { font-size: 20px; margin: 0 0 10px; }
+  dialog.guide p { margin: 0 0 10px; }
+  dialog.guide ul.about { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 6px; }
+  dialog.guide .options { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+  dialog.guide .ratings { margin-top: 10px; }
+  dialog.guide .left { margin: 12px 0 0; padding: 10px 14px; border-radius: 8px; background: #fde7e5; color: var(--critical); font-weight: 600; }
+  dialog.guide .left ul { margin: 4px 0 0; padding-left: 20px; }
+  dialog.guide .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; position: sticky; bottom: -22px; padding: 10px 0 2px; background: var(--surface); }
+  .applications h3 a { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--accent); }
   .ratings .no-share .name { color: #8b8a84; }
   .ratings .added .name { color: var(--critical); font-weight: 600; }
   .ratings .bar { height: 8px; background: #efeee9; border-radius: 4px; overflow: hidden; margin-left: 6px; }
@@ -539,11 +557,12 @@
 </div>
 <div class="next" id="next" hidden><button type="button" class="primary" id="done">Done</button><button type="button" class="primary" id="lock">Lock in</button></div>
 <dialog class="alert" id="unrated" aria-labelledby="unrated-title"></dialog>
+<dialog class="guide" id="guide" aria-labelledby="guide-title"></dialog>
 <div class="cover" id="cover" role="dialog" aria-modal="true" aria-labelledby="cover-title" hidden></div>
 <div class="busy" id="busy" role="status" hidden><span class="spinner"></span>Updating dates…</div>
 <script>
 // The settings on screen: the party's before it has a name, then the tab's.
-const state = { flow: [], temperature: [], priority: null, rivers: {}, away: new Set(), awayBy: null, minimum: null };
+const state = { flow: [], temperature: [], weekday: [], priority: null, rivers: {}, away: new Set(), awayBy: null, minimum: null };
 const empty = { launches: [], odds: [], widened: {}, unavailable: [] };
 let scales = {}, rivers = [], latest = 0, plan = empty;
 // The party, once there is one, as the API gives it, and the tab that's open:
@@ -650,7 +669,7 @@ function el(tag, attributes = {}, ...children) {
 
 const same = (a, b) => a.every((value, step) => value === b[step]);
 // Each scale's color.
-const DOTS = { flow: "#2a78d6", temperature: "#eb6834" };
+const DOTS = { flow: "#2a78d6", temperature: "#eb6834", weekday: "#6250d6" };
 const percent = (odds) => `${(odds * 100).toFixed(1)}%`;
 const chosen = () => rivers.filter((river) => state.rivers[river.name].on);
 const partyUrl = (rest = "") => `/api/party/${partyKey}${rest}`;
@@ -765,11 +784,13 @@ const ratedSet = (ratings, isScale = true) => ratings.every((rating) => rating !
 const priorityList = (priority) => PARTS.map(({ name }) => priority[name]);
 const priorityOf = (list) => Object.fromEntries(PARTS.map(({ name }, index) => [name, list[index]]));
 // Whether the open tab's preferences for all rivers are rated.
-const ratedAll = () => ratedSet(state.flow) && ratedSet(state.temperature) && ratedSet(priorityList(state.priority), false);
-// Preferences not rated yet, as a new applicant's start.
+const ratedAll = () => ratedSet(state.flow) && ratedSet(state.temperature) && ratedSet(state.weekday) && ratedSet(priorityList(state.priority), false);
+// Preferences not rated yet, as a new applicant's start, except weekdays, which
+// start Ideal.
 const blankPreferences = () => ({
   flow: scales.flow.map(() => null),
   temperature: scales.temperature.map(() => null),
+  weekday: [...scales.weekdayStart],
   priority: priorityOf(PARTS.map(() => null)),
 });
 
@@ -849,17 +870,13 @@ function minimumControl() {
   return line;
 }
 
-// The preferences for every river, titled by whose they are, with what to do
-// beside each part while it can be set.
-function preferencesPanel() {
-  const words = el("span"), title = el("h2", {}, el("span", { class: "step", "aria-hidden": "true" }, "2"), words);
-  const sub = el("p", { class: "sub" }), splits = el("div");
+// The default ideal conditions, for every river: flow, temperature, weekday and
+// the priority. The preferences panel and the guide each have a copy.
+function defaultSets() {
   // Flow categories differ by river in cfs, so their ranges show only while one
   // river is in view, with when in its season it's typically in each.
   const one = () => (chosen().length === 1 ? chosen()[0] : null);
-  const root = document.getElementById("preferences");
-  root.append(
-    title, sub,
+  return [
     ratingSet("flow", "Flow", scales.flow, {
       get: () => state.flow, set: (next) => { state.flow = next; },
       shared: () => team?.preferences?.flow ?? null,
@@ -874,14 +891,26 @@ function preferencesPanel() {
       strips: () => (one() ? seasonStrips(one(), "temperature") : null),
       required: true,
     }),
+    ratingSet("weekday", "Launch weekday", scales.weekdays, {
+      get: () => state.weekday, set: (next) => { state.weekday = next; },
+      shared: () => team?.preferences?.weekday ?? null,
+      keepOne: true,
+    }),
     ratingSet("priority", "Priority", PARTS.map(({ label }) => label), {
       get: () => priorityList(state.priority), set: (next) => { state.priority = priorityOf(next); },
       shared: () => (team?.preferences ? priorityList(team.preferences.priority) : null),
       required: true,
     }),
-    splits,
-    minimumControl(),
-  );
+  ];
+}
+
+// The preferences for every river, titled by whose they are, with what to do
+// beside each part while it can be set.
+function preferencesPanel() {
+  const words = el("span"), title = el("h2", {}, el("span", { class: "step", "aria-hidden": "true" }, "2"), words);
+  const sub = el("p", { class: "sub" }), splits = el("div");
+  const root = document.getElementById("preferences");
+  root.append(title, sub, ...defaultSets(), splits, minimumControl());
   splitControls(splits);
   syncs.push(() => {
     const own = mode() !== "team";
@@ -983,12 +1012,12 @@ function unsplit() {
 }
 
 function hasOwn(river) {
-  return river.flow !== null || river.temperature !== null || river.priority !== null || river.days !== null;
+  return river.flow !== null || river.temperature !== null || river.weekday !== null || river.priority !== null || river.days !== null;
 }
 // Whether the team's preferences for a river differ from its general ones.
 function teamOwns(name) {
   const found = team?.preferences?.rivers?.[name];
-  return Boolean(found && (found.flow || found.temperature || found.priority));
+  return Boolean(found && (found.flow || found.temperature || found.weekday || found.priority));
 }
 
 function riverRow(river) {
@@ -1041,6 +1070,12 @@ function riverRow(river) {
         strips: () => seasonStrips(river, "temperature"),
         editable, keepOne: true,
       }),
+      ratingSet("weekday", "Launch weekday", scales.weekdays, {
+        get: () => own().weekday ?? state.weekday,
+        set: (next) => { own().weekday = same(next, state.weekday) ? null : next; settle(); },
+        shared: () => shared()?.weekday ?? team?.preferences?.weekday ?? null,
+        editable, keepOne: true,
+      }),
       ratingSet("priority", "Priority", PARTS.map(({ label }) => label), {
         get: () => priorityList(own().priority ?? state.priority),
         set: (next) => { own().priority = same(next, priorityList(state.priority)) ? null : priorityOf(next); settle(); },
@@ -1081,28 +1116,54 @@ function riverRow(river) {
   return details;
 }
 
-// The rivers to apply for, at the top of the tab: a button for each, in its river's
-// color once chosen. Each applicant chooses their own. The Team tab shows the
-// rivers any of them chose, and can't change which.
+// A river's button, in its river's color once chosen, with a figure for each
+// teammate who chose it and how many other teams have locked in for it. The
+// chooser and the guide each have one for every river.
+function riverOption(river) {
+  const others = el("span", { class: "others" }), mates = el("span", { class: "mates" });
+  const button = el("button", { type: "button", class: "option" }, river.name, mates, others);
+  const color = colorOf(river.name);
+  button.style.setProperty("--river", color);
+  button.style.setProperty("--river-ink", inkOn(color));
+  button.addEventListener("click", () => {
+    const on = !state.rivers[river.name].on;
+    state.rivers[river.name].on = on;
+    // Choices split between rivers sharing its lottery start again.
+    for (const other of rivers) if (other.lottery === river.lottery) state.rivers[other.name].slots = null;
+    edited();
+  });
+  syncs.push(() => {
+    const choosing = Object.entries(team?.applicants ?? {})
+      .filter(([name, person]) => name !== tab && river.name in person.rivers).map(([name]) => name);
+    mates.replaceChildren(...choosing.map((name) => {
+      const figure = el("span");
+      figure.innerHTML = PERSON;
+      figure.style.setProperty("--mate", colorsOf(name).ink);
+      return figure;
+    }));
+    const locked = team?.locked_parties?.[river.name] ?? 0;
+    others.innerHTML = locked ? `${PADLOCK.closed}${locked}` : "";
+    const said = [
+      ...(choosing.length ? [`chosen by ${listOf(choosing)}`] : []),
+      ...(locked ? [`${locked} other team${locked === 1 ? "" : "s"} locked in`] : []),
+    ];
+    button.title = said.join(", ");
+    button.setAttribute("aria-label", [river.name, ...said].join(", "));
+    const pressed = state.rivers[river.name].on;
+    button.hidden = mode() === "team" && !pressed;
+    button.disabled = !prefsEditable();
+    button.setAttribute("aria-pressed", pressed);
+  });
+  return button;
+}
+
+// The rivers to apply for, at the top of the tab: a button for each. Each
+// applicant chooses their own. The Team tab shows the rivers any of them chose,
+// and can't change which.
 function chooser() {
   const root = document.getElementById("choose");
   const title = document.getElementById("choose-title");
-  const options = rivers.map((river) => {
-    const others = el("span", { class: "others" }), mates = el("span", { class: "mates" });
-    const button = el("button", { type: "button", class: "option" }, river.name, mates, others);
-    const color = colorOf(river.name);
-    button.style.setProperty("--river", color);
-    button.style.setProperty("--river-ink", inkOn(color));
-    button.addEventListener("click", () => {
-      const on = !state.rivers[river.name].on;
-      state.rivers[river.name].on = on;
-      // Choices split between rivers sharing its lottery start again.
-      for (const other of rivers) if (other.lottery === river.lottery) state.rivers[other.name].slots = null;
-      edited();
-    });
-    return { button, river, others, mates };
-  });
-  document.getElementById("options").append(...options.map(({ button }) => button));
+  document.getElementById("options").append(...rivers.map(riverOption));
   root.addEventListener("animationend", () => root.classList.remove("shake"));
   syncs.push(() => {
     const on = chosen(), shared = mode() === "team", who = team ? tab : "you";
@@ -1115,33 +1176,87 @@ function chooser() {
       ? ["No rivers selected yet. max-float only plans for the rivers ", named(who), " selects, so nothing can be planned until you pick at least one."] : []));
     root.classList.toggle("none", none);
     if (on.length) { root.classList.remove("wrong"); document.getElementById("choose-error").hidden = true; }
-    for (const { button, river, others, mates } of options) {
-      // A figure for each teammate who chose the river, and how many other teams
-      // have locked in for it.
-      const choosing = Object.entries(team?.applicants ?? {})
-        .filter(([name, person]) => name !== tab && river.name in person.rivers).map(([name]) => name);
-      mates.replaceChildren(...choosing.map((name) => {
-        const figure = el("span");
-        figure.innerHTML = PERSON;
-        figure.style.setProperty("--mate", colorsOf(name).ink);
-        return figure;
-      }));
-      const locked = team?.locked_parties?.[river.name] ?? 0;
-      others.innerHTML = locked ? `${PADLOCK.closed}${locked}` : "";
-      const said = [
-        ...(choosing.length ? [`chosen by ${listOf(choosing)}`] : []),
-        ...(locked ? [`${locked} other team${locked === 1 ? "" : "s"} locked in`] : []),
-      ];
-      button.title = said.join(", ");
-      button.setAttribute("aria-label", [river.name, ...said].join(", "));
-      const pressed = state.rivers[river.name].on;
-      button.hidden = shared && !pressed;
-      button.disabled = !prefsEditable();
-      button.setAttribute("aria-pressed", pressed);
-    }
     document.getElementById("rivers-panel").hidden = on.length === 0;
   });
 }
+
+// Opening your own tab before choosing a river and rating every row of your
+// default ideal conditions: a guide over the page takes you through both, a step
+// at a time, and comes back until they're done. Only on the tab this browser
+// knows is yours, so looking at a teammate's tab never opens it.
+const needsGuide = () => mode() === "applicant" && prefsEditable() && whoAmI(partyKey) === tab && (chosen().length === 0 || !ratedAll());
+let guideStep = null;
+function guide() {
+  const dialog = document.getElementById("guide");
+  const step = (count, title, ...children) => el("section", {}, el("p", { class: "count" }, count), el("h2", {}, ...title), ...children);
+  const said = (...lines) => el("div", { class: "left", role: "alert", hidden: true }, ...lines);
+  // Step 1: the rivers.
+  const riversLeft = said("Select at least one river to apply for.");
+  const next = el("button", { type: "button", class: "primary" }, "Next");
+  const riversTitle = el("span"), riversWhy = el("p");
+  const first = step("Step 1 of 2", [riversTitle], riversWhy,
+    el("div", { class: "options" }, ...rivers.map(riverOption)), riversLeft,
+    el("div", { class: "actions" }, next));
+  // Step 2: the default ideal conditions.
+  const ratingsLeft = said();
+  const back = el("button", { type: "button", class: "secondary" }, "Back");
+  const finish = el("button", { type: "button", class: "primary" }, "Finish");
+  const ratingsTitle = el("span"), about = el("ul", { class: "about" });
+  const second = step("Step 2 of 2", [ratingsTitle], about, ...defaultSets(), ratingsLeft,
+    el("div", { class: "actions" }, back, finish));
+  dialog.append(first, second);
+  const go = (to) => {
+    guideStep = to;
+    first.hidden = to !== 1;
+    second.hidden = to !== 2;
+    dialog.classList.remove("missing");
+    riversLeft.hidden = ratingsLeft.hidden = true;
+    dialog.scrollTop = 0;
+    (to === 1 ? first.querySelector(".option") : second.querySelector(".rate"))?.focus();
+  };
+  next.addEventListener("click", () => {
+    if (chosen().length === 0) { riversLeft.hidden = false; return; }
+    go(2);
+  });
+  back.addEventListener("click", () => go(1));
+  finish.addEventListener("click", () => {
+    if (ratedAll()) { guideStep = null; dialog.close(); return; }
+    // What's left, and the rows still blank in red.
+    dialog.classList.add("missing");
+    ratingsLeft.replaceChildren("Every row marked ", el("span", { class: "required" }, "*"), " needs a rating:",
+      el("ul", {}, ...unratedSets().map(([title, left]) => el("li", {}, `${title}: ${left}`))));
+    ratingsLeft.hidden = false;
+    (dialog.querySelector(".ratings .blank") ?? ratingsLeft).scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+  // It can't be closed until both steps are done: Escape does nothing, and if the
+  // browser closes it anyway, it opens again.
+  dialog.addEventListener("cancel", (event) => event.preventDefault());
+  dialog.addEventListener("close", () => { if (guideStep !== null && needsGuide()) dialog.showModal(); });
+  syncs.push(() => {
+    if (!dialog.open) return;
+    // A tab deleted or locked meanwhile has nothing left to guide.
+    if (mode() !== "applicant" || !prefsEditable()) { guideStep = null; dialog.close(); return; }
+    if (ratedAll()) dialog.classList.remove("missing");
+    if (chosen().length) riversLeft.hidden = true;
+  });
+  return (who) => {
+    riversTitle.replaceChildren("Which rivers will ", named(who), " apply for?");
+    riversWhy.replaceChildren("max-float only plans for the rivers ", named(who), " selects. Select every river ", named(who),
+      " would go on if they won a permit. These can be changed until the team locks in.");
+    ratingsTitle.replaceChildren(named(who, "'s"), " default ideal conditions");
+    about.replaceChildren(
+      el("li", {}, "Rate how good each flow, temperature and launch weekday would be for ", named(who), ". max-float compares these with each launch date's ",
+        el("strong", {}, "typical (average) historical"), " conditions from past years, which don't guarantee what will happen this year."),
+      el("li", {}, el("strong", {}, "No"), " entirely excludes dates that typically have that condition. Most folks select No for Flow: ", el("strong", {}, "not running"), "."),
+      el("li", {}, "Every weekday starts as Ideal. Select No for any weekday ", named(who), " can't launch on."),
+      el("li", {}, "Priority is how much better odds, flow and temperatures each count against the others."),
+      el("li", {}, "These are only defaults for all of ", named(who, "'s"), " rivers. They can be updated until the team locks in, and each river can be rated on its own in its box under individual river preferences."));
+    dialog.showModal();
+    go(chosen().length === 0 ? 1 : 2);
+  };
+}
+let openGuide = () => {};
+const maybeGuide = () => { if (needsGuide() && !document.getElementById("guide").open) openGuide(tab); };
 
 // What's left to rate in the open tab's preferences: for each set that isn't
 // rated, its rows still blank, or that it needs one above No.
@@ -1149,6 +1264,7 @@ function unratedSets() {
   const sets = [
     ["Flow", scales.flow, state.flow, true],
     ["Temperature", scales.temperature, state.temperature, true],
+    ["Launch weekday", scales.weekdays, state.weekday, true],
     ["Priority", PARTS.map(({ label }) => label), priorityList(state.priority), false],
   ];
   return sets.filter(([, , ratings, isScale]) => !ratedSet(ratings, isScale)).map(([title, names, ratings]) => {
@@ -1596,8 +1712,10 @@ function lotteryTable(group, withApplicant = false, apart = () => []) {
     swatch.style.background = colorOf(name);
     return swatch;
   });
+  const url = group[0].lottery_url;
   return el("div", { class: `river-launches${widened ? " widened" : ""}` },
-    el("h3", {}, ...swatches, `${names.join(" and ")}${widened ? " (widened)" : ""}`),
+    el("h3", {}, ...swatches, `${names.join(" and ")}${widened ? " (widened)" : ""}`,
+      el("a", { href: url, target: "_blank", rel: "noopener" }, url.replace(/^https:\/\/(www\.)?/, ""))),
     el("table", {},
       el("thead", {}, el("tr", {}, ...(withApplicant ? [el("th", {}, "Applicant")] : []), el("th", {}, "Choice"), el("th", {}, "Date"), ...(several ? [el("th", {}, "River")] : []),
         el("th", { class: "number" }, "Odds"), el("th", {}, "Typical flow"), el("th", {}, "Typical temperature"), el("th"))),
@@ -1635,7 +1753,7 @@ function listed() {
   const people = [...applicantsOf(plan.launches)];
   const blocks = people.map(([name, launches]) => [
     ...(mode() === "team" && people.length > 1 ? [name] : []),
-    ...lotteries(launches).flatMap((group) => [riversOf(group).join(" and "),
+    ...lotteries(launches).flatMap((group) => [riversOf(group).join(" and "), group[0].lottery_url,
       ...group.map((launch) => `${launch.choice}. ${fullDate(launch.date)}${riversOf(group).length > 1 ? `, ${launch.river}` : ""}`)]),
   ].join("\n"));
   return `${blocks.join("\n\n")}\n`;
@@ -1703,7 +1821,7 @@ function headline() {
     el("span", { class: "overlap" }, `${total.in_common} of these ${total.launches} launches ${total.in_common === 1 ? "is" : "are"} among them`));
 }
 
-const COLUMNS = ["river", "code", "date", "weekday", "applicant", "choice", "odds", "party_odds", "flow_typical", "temperature_typical", "widened"];
+const COLUMNS = ["river", "code", "date", "weekday", "applicant", "choice", "odds", "party_odds", "flow_typical", "temperature_typical", "widened", "lottery_url"];
 
 function download() {
   const cell = (value) => (/[",\n]/.test(String(value)) ? `"${String(value).replaceAll('"', '""')}"` : String(value));
@@ -1863,8 +1981,8 @@ function whoCover() {
 }
 
 // An address that has made its week's teams: the plans this browser has opened,
-// and who can reset them. The server never stores a team name, so it can't list
-// them.
+// and who can reset them. The page never lists an address's teams, as strangers
+// can share an address.
 function limitLines() {
   const lines = [el("p", {}, "This internet address has already started the most plans allowed in one week, so a new one can't be started from here yet.")];
   const found = remembered();
@@ -2106,9 +2224,9 @@ function applicantBody() {
   const own = {};
   for (const river of rivers) {
     const found = state.rivers[river.name];
-    if (found.on) own[river.name] = { flow: found.flow, temperature: found.temperature, priority: found.priority, slots: found.slots ?? null };
+    if (found.on) own[river.name] = { flow: found.flow, temperature: found.temperature, weekday: found.weekday, priority: found.priority, slots: found.slots ?? null };
   }
-  return { flow: state.flow, temperature: state.temperature, priority: state.priority, rivers: own, away: [...state.away].sort() };
+  return { flow: state.flow, temperature: state.temperature, weekday: state.weekday, priority: state.priority, rivers: own, away: [...state.away].sort() };
 }
 
 const riversBody = () => Object.fromEntries(chosen().map((river) => [river.name, state.rivers[river.name].days]));
@@ -2123,10 +2241,11 @@ function load() {
   const on = (name) => (source ? name in source.rivers : Object.values(team.applicants).some((person) => name in person.rivers));
   state.flow = [...start.flow];
   state.temperature = [...start.temperature];
+  state.weekday = [...(start.weekday ?? scales.weekdayStart)];
   state.priority = { ...start.priority };
   for (const river of rivers) {
     const own = source?.rivers[river.name] ?? {};
-    state.rivers[river.name] = { on: on(river.name), days: team.rivers[river.name] ?? null, flow: own.flow ?? null, temperature: own.temperature ?? null, priority: own.priority ?? null, slots: own.slots ?? null };
+    state.rivers[river.name] = { on: on(river.name), days: team.rivers[river.name] ?? null, flow: own.flow ?? null, temperature: own.temperature ?? null, weekday: own.weekday ?? null, priority: own.priority ?? null, slots: own.slots ?? null };
   }
   if (tab === "team") {
     state.minimum = team.minimum;
@@ -2227,6 +2346,7 @@ async function show(next) {
   tabs();
   sync();
   saved("");
+  maybeGuide();
   await saving;
   if (team && tab === next) await replan();
 }
@@ -2437,16 +2557,17 @@ async function begin() {
     const found = await response.json();
     rivers = found.rivers;
     for (const river of rivers) launchDates[river.name] = new Set(river.launches);
-    scales = { flow: found.flow, temperature: found.temperature, temperatureStarts: found.temperature_starts };
+    scales = { flow: found.flow, temperature: found.temperature, temperatureStarts: found.temperature_starts, weekdays: found.weekdays, weekdayStart: found.weekday_start };
     scales.ratings = found.ratings;
     scales.priorityRatings = found.priority_ratings;
     Object.assign(state, blankPreferences());
     for (const river of rivers) {
-      state.rivers[river.name] = { on: false, days: null, flow: null, temperature: null, priority: null, slots: null };
+      state.rivers[river.name] = { on: false, days: null, flow: null, temperature: null, weekday: null, priority: null, slots: null };
     }
     preferencesPanel();
     document.getElementById("rivers").append(...rivers.map(riverRow));
     chooser();
+    openGuide = guide();
     people();
     calendar();
     key();
@@ -2493,6 +2614,7 @@ async function begin() {
     // team's link, from someone it doesn't know, asks who they are.
     if (!team && !unreachable) cover(...(partyKey ? ["No team by that name."] : []));
     if (team && tab === "team" && !created && Object.keys(team.applicants).length) whoCover();
+    else maybeGuide();
     if (team) replan();
     setInterval(watch, WATCH_MS);
   } catch {
