@@ -42,7 +42,7 @@ def launch(river, day, odds, applications=100, applicants=("A",), **changes):
 
 def applicant(**changes):
     return party.Applicant(
-        FLOW, TEMPERATURE, [2, 2, 2], {"Salt": party.Own()}, []
+        FLOW, TEMPERATURE, [2, 2, 2, 2], {"Salt": party.Own()}, []
     )._replace(**changes)
 
 
@@ -156,6 +156,19 @@ def test_for_team_averages_weekdays_and_a_rivers_own():
     assert not core.rated(no_weekdays)
 
 
+def test_rows_are_widened_only_where_a_launch_is_in_what_widening_added():
+    normal, low = launch("Salt", 0, 0.2), launch("Salt", 1, 0.2, flow_years=[2, 2, 2])
+    friday = launch("Salt", 3, 0.2)
+    applications = [
+        Application("Gen", "Salt", each["date"], 1) for each in (normal, low, friday)
+    ]
+    by_launch = {("Salt", each["date"]): each for each in (normal, low, friday)}
+    widened = {"Salt": {"flow": [2], "temperature": [], "weekday": [4]}}
+    found = core.rows(applications, by_launch, widened)
+    assert [each["widened"] for each in found] == [False, True, True]
+    assert not any(each["widened"] for each in core.rows(applications, by_launch, {}))
+
+
 def test_rows_share_a_launchs_odds_among_the_partys_applications_for_it():
     salt = launch("Salt", 0, 0.2, applications=10)
     applications = [Application(name, "Salt", D, 1) for name in ("Gen", "Sam", "Ada")]
@@ -227,12 +240,14 @@ def test_for_team_averages_the_applicants_shares_and_keeps_everyones_days():
     gen = applicant(away=[D])
     sam = applicant(
         flow=[0, 0, 0, 3, 3, 0, 0],
-        priority=[3, 0, 0],
+        priority=[3, 0, 0, 0],
         away=[D + datetime.timedelta(1)],
     )
     seen = core.for_team(stored(applicants={"Gen": gen, "Sam": sam}))
     assert seen.preferences.flow == pytest.approx({2: 0.1, 3: 0.4, 4: 0.4, 5: 0.1})
-    assert seen.preferences.priority == pytest.approx(sg.Priority(2 / 3, 1 / 6, 1 / 6))
+    assert seen.preferences.priority == pytest.approx(
+        sg.Priority(5 / 8, 1 / 8, 1 / 8, 1 / 8)
+    )
     assert seen.minimum == 1
     assert seen.away == {"Gen": [D], "Sam": [D + datetime.timedelta(1)]}
     assert seen.rivers == {"Salt": sg.Considered()}
@@ -313,7 +328,7 @@ def test_for_team_with_no_one_rated_plans_with_the_typical_preferences():
     assert seen.preferences.flow == sg.scale(config.TYPICAL_FLOW)
     assert seen.preferences.priority == sg.priority(config.TYPICAL_PRIORITY)
     assert (seen.minimum, seen.away) == (1, {})
-    blank = applicant(flow=[None] * 7, priority=[3, 0, 0])
+    blank = applicant(flow=[None] * 7, priority=[3, 0, 0, 0])
     unrated = core.for_team(stored(applicants={"Gen": blank}))
     assert unrated.preferences == seen.preferences
     assert unrated.applying == {"Salt": ["Gen"]}
@@ -321,8 +336,8 @@ def test_for_team_with_no_one_rated_plans_with_the_typical_preferences():
 
 def test_only_applicants_who_rated_every_row_count_in_the_teams_preferences():
     people = {
-        "Gen": applicant(priority=[3, 0, 0]),
-        "Sam": applicant(priority=[None, 0, 0]),
+        "Gen": applicant(priority=[3, 0, 0, 0]),
+        "Sam": applicant(priority=[None, 0, 0, 0]),
         "Kit": applicant(flow=[0] * 7),
     }
     seen = core.for_team(stored(applicants=people))
@@ -419,6 +434,7 @@ def test_party_view_shows_the_party_with_its_preferences_averaged(graph):
         "odds": 2,
         "flow": 2,
         "temperature": 2,
+        "weekday": 2,
     }
     assert found["applicants"]["Gen"]["rated"] is True
     assert found["applicants"]["Gen"]["rivers"]["Salt"]["slots"] is None

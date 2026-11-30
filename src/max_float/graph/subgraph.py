@@ -51,12 +51,14 @@ READ = (
 
 
 class Priority(NamedTuple):
-    """The shares of the priority that go to odds, to flow and to temperature.
-    Only their ratios matter. A party's are the means of its applicants'."""
+    """The shares of the priority that go to odds, to flow, to temperature and to
+    the launch weekday, none unless given. Only their ratios matter. A party's
+    are the means of its applicants'."""
 
     odds: float
     flow: float
     temperature: float
+    weekday: float = 0
 
 
 class Preferences(NamedTuple):
@@ -65,7 +67,7 @@ class Preferences(NamedTuple):
 
     flow: Shares
     temperature: Shares
-    priority: Priority = Priority(1, 1, 1)
+    priority: Priority = Priority(1, 1, 1, 1)
     weekday: Shares = EVERY_WEEKDAY
 
 
@@ -162,7 +164,9 @@ def mean_shares(each: Sequence[Sequence[int]]) -> Shares:
 def mean_priority(each: Sequence[Sequence[int]]) -> Priority:
     """A party's priority: the mean of its applicants' shares for each part."""
     found = [shares(ratings) for ratings in each]
-    return Priority(*(fmean(one[part] for one in found) for part in range(3)))
+    return Priority(
+        *(fmean(one[part] for one in found) for part in range(len(found[0])))
+    )
 
 
 def own(preferences: Preferences, river: Considered) -> Preferences:
@@ -191,11 +195,12 @@ def on_weekday(launch: Launch, found: Shares) -> float:
 
 
 def kept(launch: Launch, preferences: Preferences) -> bool:
-    """Whether the preferences keep a launch: its typical flow and temperature have
-    shares."""
+    """Whether the preferences keep a launch: its typical flow and temperature and
+    its weekday have shares."""
     return (
         typical(launch["flow_years"]) in preferences.flow
         and typical(launch["temperature_years"]) in preferences.temperature
+        and launch["date"].weekday() in preferences.weekday
     )
 
 
@@ -209,37 +214,46 @@ def between(step: int, found: Shares) -> set[int]:
 def widen(
     launches: list[Launch], preferences: Preferences, enough: int = 1
 ) -> Preferences | None:
-    """The preferences with the nearest categories added, each with
-    `WIDENED_SHARE` of the most any category has, so that at least `enough`
+    """The preferences with the nearest categories and weekdays added, each with
+    `WIDENED_SHARE` of the most any on its scale has, so that at least `enough`
     launches are kept, or as many as can be. None if no more can be kept than
     the preferences keep. Launches are scored by the steps from their typical flow
-    and temperature to the nearest with a share, and categories are added for the
-    lowest scores first, a score at a time, until enough are kept."""
-    scored: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    and temperature to the nearest with a share, and one more if their weekday
+    has none, and categories and weekdays are added for the lowest scores first,
+    a score at a time, until enough are kept."""
+    scored: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
     for launch in launches:
         flow = typical(launch["flow_years"])
         temperature = typical(launch["temperature_years"])
         if flow is None or temperature is None:
             continue
-        score = min(abs(flow - step) for step in preferences.flow) + min(
-            abs(temperature - step) for step in preferences.temperature
+        weekday = launch["date"].weekday()
+        score = (
+            min(abs(flow - step) for step in preferences.flow)
+            + min(abs(temperature - step) for step in preferences.temperature)
+            + (weekday not in preferences.weekday)
         )
-        scored[score].append((flow, temperature))
+        scored[score].append((flow, temperature, weekday))
     added_flow = WIDENED_SHARE * max(preferences.flow.values())
     added_temperature = WIDENED_SHARE * max(preferences.temperature.values())
+    added_weekday = WIDENED_SHARE * max(preferences.weekday.values())
 
     def count(found: Preferences) -> int:
         return sum(kept(launch, found) for launch in launches)
 
     flows, temperatures = dict(preferences.flow), dict(preferences.temperature)
+    weekdays = dict(preferences.weekday)
     wider = preferences
     for score in sorted(scored):
-        for flow, temperature in scored[score]:
+        for flow, temperature, weekday in scored[score]:
             for step in between(flow, preferences.flow):
                 flows.setdefault(step, added_flow)
             for step in between(temperature, preferences.temperature):
                 temperatures.setdefault(step, added_temperature)
-        wider = preferences._replace(flow=dict(flows), temperature=dict(temperatures))
+            weekdays.setdefault(weekday, added_weekday)
+        wider = preferences._replace(
+            flow=dict(flows), temperature=dict(temperatures), weekday=dict(weekdays)
+        )
         if count(wider) >= enough:
             return wider
     return wider if count(wider) > count(preferences) else None
@@ -310,12 +324,11 @@ def noise(seed: int | None, launch: Launch, size: float) -> float:
 def subgraph(party: Party, launches: Iterable[Launch]) -> Subgraph:
     """A party's subgraph from the public graph's launches, which it doesn't change.
     A launch is left out if it's for a river the party isn't considering, if fewer
-    than `minimum` of the river's applicants are free for it, if it's on a weekday
-    the river's preferences rate No, or if they don't keep it. Its applicants are
-    those of the river's who are free for it, so one who isn't gets other
-    launches. A river they leave with no launches is widened, as is one they leave
-    with fewer than an application can list, so that no choice goes unused. Only
-    flow and temperature are widened: a weekday rated No stays left out."""
+    than `minimum` of the river's applicants are free for it, or if the river's
+    preferences don't keep it. Its applicants are those of the river's who are
+    free for it, so one who isn't gets other launches. A river they leave with no
+    launches is widened, as is one they leave with fewer than an application can
+    list, so that no choice goes unused."""
     open_launches: dict[str, list[tuple[Launch, list[str]]]] = {
         river: [] for river in party.rivers
     }
@@ -332,15 +345,11 @@ def subgraph(party: Party, launches: Iterable[Launch]) -> Subgraph:
             open_launches[launch["river"]].append((launch, applicants))
     out, widened, unavailable = [], {}, []
     for name, river in party.rivers.items():
-        preferences = own(party.preferences, river)
-        found = [
-            (launch, applicants)
-            for launch, applicants in open_launches[name]
-            if on_weekday(launch, preferences.weekday)
-        ]
+        found = open_launches[name]
         if not found:
             unavailable.append(name)
             continue
+        preferences = own(party.preferences, river)
         size = noise_size(preferences)
         caps = (party.caps or {}).get(name, {})
         free_launches = [launch for launch, _ in found]
@@ -356,6 +365,7 @@ def subgraph(party: Party, launches: Iterable[Launch]) -> Subgraph:
                 "temperature": sorted(
                     wider.temperature.keys() - preferences.temperature.keys()
                 ),
+                "weekday": sorted(wider.weekday.keys() - preferences.weekday.keys()),
             }
             preferences = wider
         out += [

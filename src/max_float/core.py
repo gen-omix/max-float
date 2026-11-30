@@ -226,19 +226,32 @@ def row(launch: sg.Launch, application: Application, held: int, widened: bool) -
     }
 
 
+def added(launch: sg.Launch, widened: Mapping[str, Mapping[str, list[int]]]) -> bool:
+    """Whether a launch is in a category or on a weekday its river was widened to
+    include, so it's in the plan only because there were too few without it."""
+    found = widened.get(launch["river"])
+    return bool(found) and (
+        sg.typical(launch["flow_years"]) in found.get("flow", ())
+        or sg.typical(launch["temperature_years"]) in found.get("temperature", ())
+        or launch["date"].weekday() in found.get("weekday", ())
+    )
+
+
 def rows(
     applications: list[Application],
     by_launch: Mapping[tuple[str, object], sg.Launch],
-    widened: Mapping[str, object],
+    widened: Mapping[str, Mapping[str, list[int]]],
 ) -> list[dict]:
-    """A row for each application, with the applications for one launch together."""
+    """A row for each application, with the applications for one launch together,
+    each marked widened when its launch is in a category or on a weekday widening
+    added."""
     held = Counter((each.river, each.date) for each in applications)
     return [
         row(
             by_launch[each.river, each.date],
             each,
             held[each.river, each.date],
-            each.river in widened,
+            added(by_launch[each.river, each.date], widened),
         )
         for each in applications
     ]

@@ -56,16 +56,17 @@ EVERY_WEEKDAY = list(config.DEFAULT_WEEKDAY)
 
 
 class Priority(BaseModel):
-    """How much odds, flow and temperature each matter: a rating each, None for one
-    not rated yet."""
+    """How much odds, flow, temperature and the launch weekday each matter: a
+    rating each, None for one not rated yet."""
 
     odds: Rating | None = None
     flow: Rating | None = None
     temperature: Rating | None = None
+    weekday: Rating | None = None
 
     def ratings(self) -> list[int | None]:
-        """The ratings for odds, flow and temperature, in that order."""
-        return [self.odds, self.flow, self.temperature]
+        """The ratings for odds, flow, temperature and weekday, in that order."""
+        return [self.odds, self.flow, self.temperature, self.weekday]
 
 
 class RatedPriority(Priority):
@@ -74,6 +75,7 @@ class RatedPriority(Priority):
     odds: Rating
     flow: Rating
     temperature: Rating
+    weekday: Rating
 
 
 def addressable(name: str) -> str:

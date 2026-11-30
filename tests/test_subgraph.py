@@ -59,7 +59,7 @@ def test_a_category_rated_no_leaves_out_launches_typically_in_it():
 def test_widened_categories_count_as_ok_beside_ideal():
     shares = sg.Preferences({1: 0.6}, {2: 1})
     found = sg.subgraph(party(preferences=shares), [launch(flow=(2, 2, 1))])
-    assert found.widened == {"Salt": {"flow": [2], "temperature": []}}
+    assert found.widened == {"Salt": {"flow": [2], "temperature": [], "weekday": []}}
     assert found.launches[0]["flow_match"] == pytest.approx((1 / 3 + 1 / 3 + 1) / 3)
 
 
@@ -76,7 +76,7 @@ def test_kept_launch_has_its_matches_and_priorities():
     found = sg.subgraph(party(own), [launch(flow=(3, 3, 1))]).launches[0]
     assert found["flow_match"] == pytest.approx(2 / 3)
     assert found["temperature_match"] == pytest.approx(1)
-    assert found["priority"] == (0, 12, 0)
+    assert found["priority"] == (0, 12, 0, 0)
     assert found["party_priority"] == GOOD.priority
     assert found["applicants"] == ["A"]
 
@@ -109,7 +109,7 @@ def test_widen_adds_only_the_nearest_categories_for_the_river():
     far = launch(flow=(0, 0, 0))
     near = launch(flow=(1, 1, 1), date=D + datetime.timedelta(1))
     found = sg.subgraph(party(), [far, near])
-    assert found.widened == {"Salt": {"flow": [1, 2], "temperature": []}}
+    assert found.widened == {"Salt": {"flow": [1, 2], "temperature": [], "weekday": []}}
     assert [row["date"] for row in found.launches] == [near["date"]]
 
 
@@ -127,7 +127,7 @@ def test_a_river_keeping_fewer_launches_than_its_choices_is_widened_to_fill_them
     near = days(4, flow=(2, 2, 2), choices=3)[1:]
     far = launch(flow=(0, 0, 0), date=D + datetime.timedelta(9), choices=3)
     found = sg.subgraph(party(), [good, *near, far])
-    assert found.widened == {"Salt": {"flow": [2], "temperature": []}}
+    assert found.widened == {"Salt": {"flow": [2], "temperature": [], "weekday": []}}
     assert len(found.launches) == 4
     assert far["date"] not in [row["date"] for row in found.launches]
 
@@ -137,7 +137,9 @@ def test_widening_to_fill_adds_further_categories_only_while_short():
     near = launch(flow=(2, 2, 2), date=D + datetime.timedelta(1), choices=3)
     far = launch(flow=(0, 0, 0), date=D + datetime.timedelta(2), choices=3)
     found = sg.subgraph(party(), [good, near, far])
-    assert found.widened == {"Salt": {"flow": [0, 1, 2], "temperature": []}}
+    assert found.widened == {
+        "Salt": {"flow": [0, 1, 2], "temperature": [], "weekday": []}
+    }
     assert len(found.launches) == 3
 
 
@@ -308,9 +310,9 @@ def test_typical_preferences_get_the_most_noise_and_far_ones_the_least():
     high = typical(flow=sg.scale([0, 0, 0, 0, 3, 3, 0]))
     assert sg.unlike(high) == pytest.approx(0.5)
     assert sg.noise_size(high) == pytest.approx(0.105)
-    odds = typical(priority=sg.priority([3, 0, 0]))
-    assert sg.unlike(odds) == pytest.approx(2 / 3)
-    far = high._replace(priority=sg.priority([3, 0, 0]))
+    odds = typical(priority=sg.priority([3, 0, 0, 0]))
+    assert sg.unlike(odds) == pytest.approx(3 / 4)
+    far = high._replace(priority=sg.priority([3, 0, 0, 0]))
     assert sg.unlike(far) == 1
     assert sg.noise_size(far) == pytest.approx(config.PLAN_NOISE_LEAST)
     same = typical(flow=sg.scale([0, 0, 2, 3, 3, 2, 0]))
@@ -319,7 +321,7 @@ def test_typical_preferences_get_the_most_noise_and_far_ones_the_least():
 
 def test_a_rivers_launches_get_noise_sized_by_its_own_preferences():
     far = sg.Considered(
-        flow=sg.scale([0, 0, 0, 3, 0, 0, 0]), priority=sg.priority([3, 0, 0])
+        flow=sg.scale([0, 0, 0, 3, 0, 0, 0]), priority=sg.priority([3, 0, 0, 0])
     )
     seen = sg.Party(
         typical(), {"Salt": sg.Considered(), "Yampa": far}, 1, {"A": []}, None, 7
@@ -336,15 +338,22 @@ def test_a_rivers_launches_get_noise_sized_by_its_own_preferences():
     assert max(abs(each - 1) for each in yampa) <= config.PLAN_NOISE_LEAST
 
 
-def test_a_weekday_rated_no_leaves_out_its_launches_and_is_never_widened():
+def test_a_weekday_rated_no_leaves_out_its_launches_while_enough_are_left():
     week = [launch(date=D + datetime.timedelta(day)) for day in range(7)]
     no_weekend = GOOD._replace(weekday=sg.scale([3, 3, 3, 3, 3, 0, 0]))
     found = sg.subgraph(party(preferences=no_weekend), week)
     assert {each["date"].weekday() for each in found.launches} == {0, 1, 2, 3, 4}
     assert found.widened == {}
+
+
+def test_too_few_launches_on_the_weekdays_rated_widens_to_the_others():
     only_saturday = GOOD._replace(weekday=sg.scale([0, 0, 0, 0, 0, 3, 0]))
-    weekend = sg.subgraph(party(preferences=only_saturday), week[:4])
-    assert weekend.launches == [] and weekend.unavailable == ["Salt"]
+    tuesday = launch(date=D)
+    wednesday = launch(date=D + datetime.timedelta(1), flow=(1, 1, 1))
+    found = sg.subgraph(party(preferences=only_saturday), [tuesday, wednesday])
+    assert found.widened == {"Salt": {"flow": [], "temperature": [], "weekday": [1]}}
+    assert [each["date"] for each in found.launches] == [D]
+    assert found.launches[0]["weekday_match"] == pytest.approx(1 / 3)
 
 
 def test_a_launchs_weekday_match_is_its_share_over_the_most():
@@ -359,9 +368,11 @@ def test_a_launchs_weekday_match_is_its_share_over_the_most():
 
 def test_a_rivers_own_weekdays_replace_the_partys():
     tuesday = launch(date=D)
+    wednesday = launch(date=D + datetime.timedelta(1))
     rivers = {"Salt": sg.Considered(weekday=sg.scale([3, 0, 3, 3, 3, 3, 3]))}
-    assert sg.subgraph(party(rivers=rivers), [tuesday]).launches == []
-    assert len(sg.subgraph(party(), [tuesday]).launches) == 1
+    found = sg.subgraph(party(rivers=rivers), [tuesday, wednesday]).launches
+    assert [each["date"] for each in found] == [wednesday["date"]]
+    assert len(sg.subgraph(party(), [tuesday, wednesday]).launches) == 2
 
 
 def test_weekdays_moved_from_every_day_ideal_count_as_unlike():
