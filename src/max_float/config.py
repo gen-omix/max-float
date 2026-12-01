@@ -424,8 +424,8 @@ PLAN_NOISE = 0.2
 PLAN_NOISE_LEAST = 0.01
 
 # How many times the plan tries to swap each choice for a better one once the flow
-# has picked them. One sweep gets nearly all of what more would, at a third of the
-# time, in a simulation of 181 parties: see README.md.
+# has picked them. One sweep got nearly all of what more did, in a third of the
+# time, over made-up parties on seven rivers: see README.md.
 PLAN_SWEEPS = 1
 
 # The ratings a row can have: for each flow and temperature category and weekday,
