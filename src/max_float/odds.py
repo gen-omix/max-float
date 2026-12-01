@@ -499,9 +499,57 @@ def launch_odds(
     return out
 
 
+PAST_COLUMNS = ["date", "weekday", "river", "applications", "permits", "odds"]
+
+
+def past_odds(
+    river: str,
+    past: dict[datetime.date, tuple[float, float]],
+    choices: Choices,
+    draws: int = config.PAST_DRAWS,
+) -> list[dict[str, object]]:
+    """Each of the river's past lottery launches with its odds that season: its
+    mean fill over `draws` replays of that season's own draw, with its own
+    first-choice applications and permits, and later choices listed as `fit`
+    found."""
+    rules = config.LOTTERY_RULES.get(river, {})
+    count = min(
+        rules.get("choices_per_application") or config.DEFAULT_CHOICES,
+        len(choices.flatten) + 1,
+    )
+    out = []
+    for year in sorted({date.year for date in past}):
+        dates = sorted(date for date in past if date.year == year)
+        first = np.array([past[date][0] for date in dates])
+        permits = np.array([past[date][1] for date in dates])
+        drawn = fills(
+            first,
+            permits,
+            np.array([day(river, date) for date in dates]),
+            choices,
+            count,
+            draws,
+            zlib.crc32(f"{river} {year}".encode()),
+        )
+        out += [
+            {
+                "date": date,
+                "weekday": date.strftime("%A"),
+                "river": river,
+                "applications": round(applications, 1),
+                "permits": round(permits, 2),
+                "odds": round(float(filled.mean()), config.ODDS_DIGITS),
+            }
+            for date, filled, (applications, permits) in zip(
+                dates, drawn.T, (past[date] for date in dates), strict=True
+            )
+        ]
+    return out
+
+
 def main(year: int = config.YEAR) -> None:
     """Fit how applications list later choices, then write odds for every
-    river's lottery launches in `year`."""
+    river's lottery launches in `year`, and for its past seasons' launches."""
     with config.CLEANED_CSV.open(newline="") as file:
         rows = list(csv.DictReader(file))
     with config.DEMAND_CSV.open(newline="") as file:
@@ -516,6 +564,12 @@ def main(year: int = config.YEAR) -> None:
         {key for launch in out for key in launch if key.startswith("scale_")}
     )
     reservations.write(out, config.ODDS_CSV, COLUMNS + scales + ["fills"])
+    past = [
+        launch
+        for river in config.RIVERS
+        for launch in past_odds(river, history(rows, river), choices)
+    ]
+    reservations.write(past, config.PAST_ODDS_CSV, PAST_COLUMNS)
 
 
 if __name__ == "__main__":

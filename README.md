@@ -21,9 +21,21 @@ Data: USGS, NOAA, Recreation.gov, and managing-agency lottery results.
 
 Each lottery puts every application in one random line. Then it goes down the line, and each application gets its first choice that still has a permit left. Once an application gets a permit, it's done. Once a date runs out, everyone further back who wanted it moves on to their next choice.
 
-So an application wins if its place in line comes before at least one of its dates has run out. A date's **fill** is how far down the line its last permit goes. Below is one replay of the 2027 Middle Fork draw, for three dates. Four applications, A to D, each list July 7, then August 4, then August 28. A is near the front and gets July 7. By B's turn July 7 is gone, so B gets its second choice. C gets its third. By D's turn all three are gone.
+Here's a tiny lottery: ten applications and three dates, with 2, 2 and 3 permits. First, the shuffle puts the applications in line, each with its dates in order.
 
-![One replay of the draw, for three dates](src/max_float/ui/figures/fill.png)
+![Step 1: one shuffled line](src/max_float/ui/figures/replay-1.png)
+
+Then down the line. Place 1 gets July 7. Place 3 takes July 7's last permit, so place 4 falls to its 2nd choice, August 4, and takes its last. Place 5's first two dates are gone, so it gets its 3rd, August 28. Once place 8 takes August 28's last permit, nothing is left.
+
+![Step 2: down the line](src/max_float/ui/figures/replay-2.png)
+
+A date's **fill** is how far down the line its last permit went. An application wins if its place comes before the latest fill among its dates. Place 5, halfway down, is past July 7's and August 4's fills but before August 28's, so it wins August 28.
+
+![Step 3: each date's fill](src/max_float/ui/figures/replay-3.png)
+
+Shuffle again and everything changes. max-float replays each real lottery 200 times. A date's odds are its average fill: the chance an application listing it first wins it.
+
+![Step 4: 200 replays](src/max_float/ui/figures/replay-4.png)
 
 ### What was wrong
 

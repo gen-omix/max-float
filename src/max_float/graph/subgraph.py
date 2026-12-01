@@ -46,7 +46,9 @@ READ = (
     "n.temperature_years AS temperature_years, "
     "n.flow_cfs_years AS flow_cfs_years, n.high_f_years AS high_f_years, "
     "n.low_f_years AS low_f_years, n.odds_years AS odds_years, "
-    "r.common_odds_years AS common_odds_years "
+    "r.day_odds_q1_years AS day_odds_q1_years, "
+    "r.day_odds_median_years AS day_odds_median_years, "
+    "r.day_odds_q3_years AS day_odds_q3_years "
     "ORDER BY river, date"
 )
 

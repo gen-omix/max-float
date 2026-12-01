@@ -1,4 +1,5 @@
-"""Load the public half of the graph from rivers.csv, odds.csv and conditions.csv.
+"""Load the public half of the graph from rivers.csv, odds.csv, past_odds.csv and
+conditions.csv.
 
 Every statement merges on a node's key, so loading again updates what's there, and
 nothing is deleted: a launch no longer in the files is marked inactive, keeping any
@@ -11,12 +12,11 @@ import csv
 import datetime
 from collections import defaultdict
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, median, quantiles
 
 from neo4j import Session, Transaction
 
 from max_float import config
-from max_float import odds as odds_model
 from max_float.graph import driver
 from max_float.ingest import seasons
 from max_float.ingest.conditions import temperature_step
@@ -145,30 +145,21 @@ def past_trips(
     }
 
 
-def share(applications: float, permits: float, ratio: float = 1.0) -> float:
-    """Permits over applications, at most 1, times `ratio`."""
-    return round(min(1.0, permits / applications) * ratio, config.ODDS_DIGITS)
-
-
-def spillover(launch: dict[str, str]) -> float:
-    """A launch's odds over its share: what's left of permits over first-choice
-    applications once some of its permits go to those who chose it later. 1 for
-    a launch with no share."""
-    found = float(launch.get("share") or 0)
-    return float(launch["odds"]) / found if found else 1.0
+def replayed(rows: list[dict[str, str]], river: str) -> dict[datetime.date, float]:
+    """A river's past lottery launches' odds, each from replays of its own season's
+    draw, from rows like past_odds.csv."""
+    return {
+        day(row["date"]): float(row["odds"]) for row in rows if row["river"] == river
+    }
 
 
 def past_odds(
-    river: str,
-    launch: datetime.date,
-    past: dict[datetime.date, tuple[float, float]],
-    ratio: float = 1.0,
+    river: str, launch: datetime.date, past: dict[datetime.date, float]
 ) -> list[float]:
-    """A launch's odds in each of `config.FLOW_YEARS`: permits over applications on
-    the date that year with the launch's weekday, nearest as many days from the
+    """A launch's odds in each of `config.FLOW_YEARS`, from its season's replays,
+    on the date that year with the launch's weekday, nearest as many days from the
     season's first launch as the launch is, as weekdays draw different numbers of
-    applications, times `ratio`, the launch's `spillover`. `NO_VALUE` for a year
-    with no lottery launch then."""
+    applications. `NO_VALUE` for a year with no lottery launch then."""
     offset = launch - seasons.season(river, launch.year)[0]
     found = []
     for year in config.FLOW_YEARS:
@@ -176,30 +167,29 @@ def past_odds(
         date = near + datetime.timedelta(
             (launch.weekday() - near.weekday() + 3) % 7 - 3
         )
-        applications, permits = past.get(date, (0, 0))
-        found.append(share(applications, permits, ratio) if applications else NO_VALUE)
+        found.append(past.get(date, NO_VALUE))
     return found
 
 
-def common_odds(
-    past: dict[datetime.date, tuple[float, float]], ratio: float = 1.0
-) -> list[float]:
-    """A river's odds on its most applied-for lottery launch in each of
-    `config.FLOW_YEARS`, the earliest of any tied, times `ratio`, its launches'
-    mean `spillover` weighted by their applications, or `NO_VALUE` for a year with
-    none."""
-    found = []
+def day_odds(past: dict[datetime.date, float]) -> dict[str, list[float]]:
+    """A river's launches' odds in each of `config.FLOW_YEARS`: the lower quartile,
+    the median and the upper quartile over its lottery launches that season, each
+    `NO_VALUE` for a year with none."""
+    found: dict[str, list[float]] = {
+        "day_odds_q1_years": [],
+        "day_odds_median_years": [],
+        "day_odds_q3_years": [],
+    }
     for year in config.FLOW_YEARS:
-        launches = [
-            (date, *counts) for date, counts in past.items() if date.year == year
-        ]
-        if not launches:
-            found.append(NO_VALUE)
-            continue
-        _, applications, permits = max(
-            launches, key=lambda each: (each[1], -each[0].toordinal())
-        )
-        found.append(share(applications, permits, ratio))
+        season = [odds for date, odds in past.items() if date.year == year]
+        if len(season) < 2:
+            low = middle = high = season[0] if season else NO_VALUE
+        else:
+            low, _, high = quantiles(season, n=4, method="inclusive")
+            middle = median(season)
+        found["day_odds_q1_years"].append(round(low, config.ODDS_DIGITS))
+        found["day_odds_median_years"].append(round(middle, config.ODDS_DIGITS))
+        found["day_odds_q3_years"].append(round(high, config.ODDS_DIGITS))
     return found
 
 
@@ -214,10 +204,10 @@ def tables(
     rivers: list[dict[str, str]],
     odds: list[dict[str, str]],
     conditions: list[dict[str, str]],
-    applications: list[dict[str, str]] = (),
+    past_rows: list[dict[str, str]] = (),
 ) -> dict[str, list[dict[str, object]]]:
     """The rows for each of `STATEMENTS`, from the data files' rows, with past
-    seasons' odds from `applications`, rows like applications_cleaned.csv."""
+    seasons' odds from `past_rows`, rows like past_odds.csv."""
     launches: dict[str, list[dict[str, str]]] = defaultdict(list)
     for launch in odds:
         if launch["odds"]:
@@ -259,12 +249,7 @@ def tables(
         }
         odds_overall, season = overall_odds(launches[name][0])
         trip_days = int(river["max_trip_days"])
-        past = odds_model.history(applications, name)
-        weights = [float(launch["applications"]) for launch in launches[name]]
-        ratio = sum(
-            spillover(launch) * weight
-            for launch, weight in zip(launches[name], weights, strict=True)
-        ) / sum(weights)
+        past = replayed(past_rows, name)
         rows["River"].append(
             {
                 "name": name,
@@ -281,9 +266,9 @@ def tables(
                 ],
                 "overall_odds": odds_overall,
                 "overall_odds_season": season,
-                "common_odds_years": common_odds(past, ratio),
                 "source_url": river["rules_source"],
             }
+            | day_odds(past)
         )
         rows["IN"].append(
             lottery
@@ -313,7 +298,7 @@ def tables(
                     "trip_days": trip_days,
                     "active": True,
                     "source_url": config.RIDB_DOWNLOAD,
-                    "odds_years": past_odds(name, date, past, spillover(launch)),
+                    "odds_years": past_odds(name, date, past),
                     "fills": [float(fill) for fill in launch.get("fills", "").split()],
                 }
                 | past_trips(name, date, days[name], trip_days)
@@ -352,7 +337,7 @@ def load() -> dict[str, int]:
         read(config.RIVERS_CSV),
         read(config.ODDS_CSV),
         read(config.CONDITIONS_CSV),
-        read(config.CLEANED_CSV),
+        read(config.PAST_ODDS_CSV),
     )
     with driver() as connection, connection.session() as session:
         for constraint in CONSTRAINTS:
