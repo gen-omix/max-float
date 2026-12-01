@@ -1,6 +1,7 @@
 import datetime
 import random
 
+import numpy as np
 import pytest
 
 from max_float import config, plan
@@ -350,3 +351,39 @@ def test_trips_overlap_when_they_share_a_day():
     first = launch("Salt", 0, 0.1) | {"trip": 3}
     assert plan.overlaps(first, launch("Selway", 2, 0.1) | {"trip": 3})
     assert not plan.overlaps(first, launch("Selway", 3, 0.1) | {"trip": 3})
+
+
+def test_overlaps_are_taken_off_in_one_round_not_one_date_at_a_time(monkeypatch):
+    found = [launch("Salt", 0, 0.3, choices=1) | {"trip": 4}]
+    found += [
+        launch("Selway", day, 0.3 - day / 100, choices=1) | {"trip": 4}
+        for day in range(1, 4)
+    ]
+    found.append(launch("Selway", 9, 0.1, choices=1) | {"trip": 4})
+    solves = []
+    solving = plan.lottery_plan
+
+    def counted(launches):
+        solves.append(launches[0]["lottery"])
+        return solving(launches)
+
+    monkeypatch.setattr(plan, "lottery_plan", counted)
+    assert days(plan.solve(found, {"A": ["Salt", "Selway"]})) == [0, 9]
+    assert sorted(solves) == ["Salt", "Selway", "Selway"]
+
+
+def test_fills_read_as_an_array_are_used_as_they_are():
+    fills = np.array([0.1, 0.2])
+    one = launch("Salt", 0, 0.1) | {"fills": fills}
+    assert plan.filled(one) is fills
+    assert plan.filled(one, 2) == pytest.approx(fills * 100 / 101)
+    assert plan.filled(launch("Salt", 0, 0.1) | {"fills": np.array([])}) == [0.1]
+
+
+def test_with_no_candidates_to_swap_in_the_flows_launches_stay(monkeypatch):
+    found = [launch("Salt", day, 0.1 + day / 100, choices=2) for day in range(6)]
+    monkeypatch.setattr(config, "PLAN_SWEEPS", 0)
+    unpolished = plan.solve([dict(each) for each in found])
+    monkeypatch.setattr(config, "PLAN_SWEEPS", 1)
+    monkeypatch.setattr(config, "PLAN_CANDIDATES", 0)
+    assert plan.solve([dict(each) for each in found]) == unpolished

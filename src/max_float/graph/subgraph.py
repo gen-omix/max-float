@@ -11,6 +11,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from statistics import fmean
 from typing import NamedTuple
 
+import numpy as np
 from neo4j import Session
 
 from max_float import config
@@ -420,11 +421,18 @@ def subgraph(party: Party, launches: Iterable[Launch]) -> Subgraph:
 
 
 def read(session: Session, rivers: Iterable[str]) -> list[dict[str, object]]:
-    """The active launches of `rivers` from the public graph."""
+    """The active launches of `rivers` from the public graph, each with its fills
+    as an array, once, as the plan reads them many times over."""
     found = []
     for record in session.run(READ, rivers=list(rivers)):
         launch = dict(record)
-        found.append(launch | {"date": launch["date"].to_native()})
+        found.append(
+            launch
+            | {
+                "date": launch["date"].to_native(),
+                "fills": np.asarray(launch.get("fills") or [], dtype=float),
+            }
+        )
     return found
 
 

@@ -229,9 +229,14 @@ def thinned(launch: sg.Launch, held: int) -> float:
 
 def filled(launch: sg.Launch, held: int = 1) -> np.ndarray:
     """A launch's fill in each replayed draw, for one of the party's `held`
-    applications for it. A launch with no fills fills at its odds every time."""
-    found = launch.get("fills") or [launch["odds"]]
-    return np.asarray(found, dtype=float) * thinned(launch, held)
+    applications for it. A launch with no fills fills at its odds every time.
+    Fills read from the graph are already an array, so they aren't copied."""
+    found = launch.get("fills")
+    if found is None or len(found) == 0:
+        found = [launch["odds"]]
+    found = np.asarray(found, dtype=float)
+    share = thinned(launch, held)
+    return found if share == 1 else found * share
 
 
 def ordered(
@@ -363,17 +368,24 @@ class Polishing:
 
     def polish(self) -> None:
         """For each choice in turn, `config.PLAN_SWEEPS` times, swap it for the
-        launch on its river that adds the most to the plan, if that's more."""
+        launch on its river that adds the most to the plan, if that's more,
+        trying only the `config.PLAN_CANDIDATES` it could swap in that `best`
+        ranks highest, as a swap to one ranked lower almost never adds more."""
         for _ in range(config.PLAN_SWEEPS):
             for key, found in self.listed.items():
                 for launch in list(found):
                     before = self.total()
                     self.change(key, launch, -1)
-                    open_ = [
-                        each
-                        for each in self.launches
-                        if self.allowed(key, each, launch["river"])
-                    ]
+                    open_ = sorted(
+                        (
+                            each
+                            for each in self.launches
+                            if self.allowed(key, each, launch["river"])
+                        ),
+                        key=lambda each: self.rank[id(each)],
+                    )[: config.PLAN_CANDIDATES]
+                    if not any(each is launch for each in open_):
+                        open_.append(launch)
                     swap = max(open_, key=lambda each: self.tried(key, each))
                     self.change(key, swap, 1)
                     if swap is not launch and self.total() <= before:
@@ -421,14 +433,17 @@ def overlaps(first: sg.Launch, second: sg.Launch) -> bool:
     return first["date"] < ends(second) and second["date"] < ends(first)
 
 
-def clash(
+def blocked(
     plans: Mapping[object, list[Application]],
     by_launch: Mapping[tuple[str, object], sg.Launch],
     river_order: Mapping[str, Sequence[str]],
-) -> tuple[str, sg.Launch] | None:
-    """The first applicant who avoids overlapping trips with two launches on
-    different rivers whose trips overlap, and the one on the river later in their
-    order, or the later date where neither is in it. None if there's none."""
+) -> list[tuple[str, sg.Launch]]:
+    """For each applicant in `river_order` with two launches on different rivers
+    whose trips overlap, every launch on the river later in their order, or the
+    later date's where neither is in it, that they can still apply for and whose
+    trip overlaps the earlier one. Taking them all off at once keeps the next
+    solve from picking the date beside the one taken off."""
+    out: dict[tuple[str, int], tuple[str, sg.Launch]] = {}
     for name, order in sorted(river_order.items()):
         rank = {river: index for index, river in enumerate(order)}
         theirs = sorted(
@@ -442,9 +457,16 @@ def clash(
         )
         for index, first in enumerate(theirs):
             for later in theirs[index + 1 :]:
-                if later["river"] != first["river"] and overlaps(first, later):
-                    return name, later
-    return None
+                if later["river"] == first["river"] or not overlaps(first, later):
+                    continue
+                for launch in by_launch.values():
+                    if (
+                        launch["river"] == later["river"]
+                        and name in launch["applicants"]
+                        and overlaps(first, launch)
+                    ):
+                        out[name, id(launch)] = name, launch
+    return list(out.values())
 
 
 def solve(
@@ -454,9 +476,11 @@ def solve(
     """The plan over a party's subgraph: each applicant's launches in each lottery,
     numbered in the order to list them. Nothing joins one lottery's network to
     another's, so each is solved on its own. Then, while an applicant in
-    `river_order` has two launches on different rivers whose trips overlap, the
-    one on the river later in their order is taken off what they can apply for,
-    and its lottery is solved again. Each round takes one off, so it ends."""
+    `river_order` has two launches on different rivers whose trips overlap,
+    every launch on the river later in their order that overlaps the earlier one
+    is taken off what they can apply for, and each lottery that changed is solved
+    again. Each round takes at least one off, so it ends, and it takes them in
+    batches, so it ends in a few rounds."""
     if river_order:
         launches = [
             dict(launch, applicants=list(launch["applicants"])) for launch in launches
@@ -467,10 +491,13 @@ def solve(
     plans = {lottery: lottery_plan(found) for lottery, found in by_lottery.items()}
     if river_order:
         by_launch = {(launch["river"], launch["date"]): launch for launch in launches}
-        while found := clash(plans, by_launch, river_order):
-            name, launch = found
-            launch["applicants"].remove(name)
-            plans[launch["lottery"]] = lottery_plan(by_lottery[launch["lottery"]])
+        while found := blocked(plans, by_launch, river_order):
+            changed = set()
+            for name, launch in found:
+                launch["applicants"].remove(name)
+                changed.add(launch["lottery"])
+            for lottery in changed:
+                plans[lottery] = lottery_plan(by_lottery[lottery])
     out = [application for found in plans.values() for application in found]
     return sorted(
         out,

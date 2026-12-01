@@ -433,6 +433,12 @@ PLAN_NOISE_LEAST = 0.01
 # time, over made-up parties on seven rivers: see README.md.
 PLAN_SWEEPS = 1
 
+# How many launches the plan tries in a choice's place when it swaps, the best
+# ranked first, beside the one it has. Over the made-up parties in
+# notebooks/lottery_replay.ipynb, 50 gained exactly what trying every launch did,
+# and 30 and 40 gained less.
+PLAN_CANDIDATES = 50
+
 # The ratings a row can have: for each flow and temperature category and weekday,
 # and for how much odds, flow, temperature and weekday each matter. A row's share of its set is its
 # rating, 0 to 3, over the set's total.
