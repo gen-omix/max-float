@@ -569,3 +569,36 @@ def test_a_priority_saved_before_weekdays_reads_with_its_weekday_not_rated_yet()
     assert party.own_priority([3, 0, 0], [2, 2, 2, 1]) == [3, 0, 0, 1]
     assert party.own_priority([3, 0, 0, 2], [2, 2, 2, None]) == [3, 0, 0, 2]
     assert party.own_priority(None, [2, 2, 2, 1]) is None
+
+
+def test_teams_reads_named_teams_by_hash_or_every_team():
+    row = {"party": {"key": KEY}, "considers": [], "applicants": []}
+    session = Session({party.TEAMS: [row]})
+    assert party.teams(session, [KEY]) == [row]
+    assert session.params(party.TEAMS) == {"hashes": [party.hashed(KEY)], "all": False}
+    every = Session({party.TEAMS: [row]})
+    party.teams(every)
+    assert every.params(party.TEAMS) == {"hashes": [], "all": True}
+
+
+def test_removing_teams_deletes_them_with_their_applicants():
+    session = Session({party.REMOVE_TEAMS: [{"n": 2}]})
+    assert party.remove_teams(session, ["a", "b"]) == 2
+    assert session.params(party.REMOVE_TEAMS) == {"hashes": ["a", "b"]}
+    assert "DETACH DELETE a" in party.REMOVE_TEAMS
+    assert "DETACH DELETE p" in party.REMOVE_TEAMS
+
+
+def test_emptying_teams_keeps_them_and_unlocks_them():
+    session = Session({party.EMPTY_TEAMS: [{"n": 1}]})
+    assert party.empty_teams(session, ["a"]) == 1
+    assert "DETACH DELETE a" in party.EMPTY_TEAMS
+    assert "DETACH DELETE p" not in party.EMPTY_TEAMS
+    assert "p.locked = null" in party.EMPTY_TEAMS
+
+
+def test_a_secret_saved_as_a_number_hashes_as_its_text(monkeypatch):
+    monkeypatch.setattr(party.credentials, "get", lambda name, path: 12345)
+    number = party.hashed(KEY)
+    monkeypatch.setattr(party.credentials, "get", lambda name, path: "12345")
+    assert number == party.hashed(KEY)
