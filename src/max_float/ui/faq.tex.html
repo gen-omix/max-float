@@ -18,6 +18,7 @@
   .page { max-width: 820px; margin: auto; padding: 16px 16px 96px; }
   .top { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
   .top a { color: var(--ink); font-weight: 700; font-size: 20px; text-decoration: none; }
+  .top a.code { margin-left: auto; color: var(--accent); font-size: 15px; font-weight: 600; }
   h1 { font-size: 28px; line-height: 1.2; margin: 0 0 20px; }
   h3 { font-size: 17px; margin: 26px 0 6px; }
   h4 { font-size: 15px; margin: 22px 0 6px; }
@@ -72,7 +73,7 @@
 </head>
 <body>
 <div class="page">
-  <header class="top"><a href="/">max-float</a></header>
+  <header class="top"><a href="/">max-float</a><a class="code" href="https://github.com/gen-omix/max-float" target="_blank" rel="noopener">Code on GitHub</a></header>
   <h1>Frequently asked questions</h1>
 
   <details id="basics">
@@ -389,6 +390,7 @@
         <li><strong>Continuous integration.</strong> Every push and pull request runs the linter, the formatter check and the full test suite on GitHub Actions, and the project's rule is that every commit passes all three. Work happens on feature branches merged through pull requests. Over 300 tests run offline, against a fake database driver and in-memory data, so CI needs no credentials or network. Dependencies are pinned in a lockfile, so CI and production install the same versions. The notebooks behind this page's figures are linted too, and give the same figures each time they run.</li>
         <li><strong>Scale of the work.</strong> About 5,000 lines of Python and 4,000 lines of tests, built in about five weeks and 120 commits.</li>
       </ul>
+      <p>The code is on GitHub at <a href="https://github.com/gen-omix/max-float" target="_blank" rel="noopener">github.com/gen-omix/max-float</a>.</p>
     </div>
   </details>
 
