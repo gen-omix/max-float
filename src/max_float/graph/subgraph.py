@@ -46,6 +46,8 @@ READ = (
     "n.temperature_years AS temperature_years, "
     "n.flow_cfs_years AS flow_cfs_years, n.high_f_years AS high_f_years, "
     "n.low_f_years AS low_f_years, n.odds_years AS odds_years, "
+    "r.day_odds_min_years AS day_odds_min_years, "
+    "r.day_odds_max_years AS day_odds_max_years, "
     "r.day_odds_q1_years AS day_odds_q1_years, "
     "r.day_odds_median_years AS day_odds_median_years, "
     "r.day_odds_q3_years AS day_odds_q3_years "
@@ -92,7 +94,8 @@ class Party(NamedTuple):
     a launch, or all of them where it has fewer. `seed` fixes the party's noise,
     and None gives none. `caps` has, for each river that shares a lottery with
     another an applicant chose, how many of that applicant's applications it can
-    have."""
+    have. `river_order` has, for each applicant who avoids overlapping trips,
+    their rivers from the one to keep first."""
 
     preferences: Preferences
     rivers: Mapping[str, Considered]
@@ -101,6 +104,7 @@ class Party(NamedTuple):
     applying: Mapping[str, Collection[str]] | None = None
     seed: int | None = None
     caps: Mapping[str, Mapping[str, int]] | None = None
+    river_order: Mapping[str, Sequence[str]] | None = None
 
 
 class Subgraph(NamedTuple):
@@ -273,6 +277,31 @@ def enough(found: list[tuple[Launch, list[str]]], caps: Mapping[str, int]) -> in
     return min(holds, max(caps.values())) if caps else holds
 
 
+def widened_for_each(
+    found: list[tuple[Launch, list[str]]],
+    preferences: Preferences,
+    caps: Mapping[str, int],
+) -> Preferences | None:
+    """The preferences widened so that the river keeps enough launches, and so
+    does each of its applicants among the launches they're free for, or as many
+    as can be. None if nothing needed widening or nothing more could be kept. An
+    applicant free for few launches needs widening even where the river keeps
+    plenty for the others."""
+    holds = enough(found, {})
+    wider = preferences
+    names = sorted({name for _, applicants in found for name in applicants})
+    for name in names:
+        mine = [launch for launch, applicants in found if name in applicants]
+        needed = min(holds, caps.get(name, holds))
+        if sum(kept(launch, wider) for launch in mine) < needed:
+            wider = widen(mine, wider, needed) or wider
+    every = [launch for launch, _ in found]
+    needed = enough(found, caps)
+    if sum(kept(launch, wider) for launch in every) < needed:
+        wider = widen(every, wider, needed) or wider
+    return None if wider is preferences else wider
+
+
 def free(
     launch: Launch, days: int, away: Mapping[str, Iterable[datetime.date]]
 ) -> list[str]:
@@ -331,7 +360,8 @@ def subgraph(party: Party, launches: Iterable[Launch]) -> Subgraph:
     preferences don't keep it. Its applicants are those of the river's who are
     free for it, so one who isn't gets other launches. A river they leave with no
     launches is widened, as is one they leave with fewer than an application can
-    list, so that no choice goes unused."""
+    list, or leave any of its applicants fewer than that among the launches they're
+    free for, so that no choice goes unused."""
     open_launches: dict[str, list[tuple[Launch, list[str]]]] = {
         river: [] for river in party.rivers
     }
@@ -355,11 +385,8 @@ def subgraph(party: Party, launches: Iterable[Launch]) -> Subgraph:
         preferences = own(party.preferences, river)
         size = noise_size(preferences)
         caps = (party.caps or {}).get(name, {})
-        free_launches = [launch for launch, _ in found]
-        have = sum(kept(launch, preferences) for launch in free_launches)
-        needed = enough(found, caps)
-        wider = widen(free_launches, preferences, needed) if have < needed else None
-        if wider is None and not have:
+        wider = widened_for_each(found, preferences, caps)
+        if wider is None and not any(kept(launch, preferences) for launch, _ in found):
             unavailable.append(name)
             continue
         if wider is not None:
@@ -384,6 +411,7 @@ def subgraph(party: Party, launches: Iterable[Launch]) -> Subgraph:
                 "noise": noise(party.seed, launch, size),
                 "applicants": applicants,
                 "caps": caps,
+                "trip": river.days or launch["trip_days"],
             }
             for launch, applicants in found
             if kept(launch, preferences)

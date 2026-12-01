@@ -57,8 +57,9 @@ class Applicant(NamedTuple):
     yet; the
     rivers they apply for with any ratings of their own for each; the days they
     marked off; when they said they were done, None if they've changed anything
-    since or never did; and their ratings for each weekday, Monday first, which
-    start Ideal."""
+    since or never did; their ratings for each weekday, Monday first, which
+    start Ideal; and, if they avoid overlapping trips, their rivers from the one
+    to keep first, None if they don't."""
 
     flow: list[int | None]
     temperature: list[int | None]
@@ -67,6 +68,7 @@ class Applicant(NamedTuple):
     away: list[datetime.date]
     done: datetime.datetime | None = None
     weekday: Sequence[int | None] = config.DEFAULT_WEEKDAY
+    river_order: Sequence[str] | None = None
 
 
 class Application(NamedTuple):
@@ -143,7 +145,7 @@ READ_APPLICANTS = (
     "OPTIONAL MATCH (a)-[:AWAY]->(d:Day) "
     "RETURN a.name AS name, a.flow AS flow, a.temperature AS temperature, "
     "a.priority AS priority, a.weekday AS weekday, a.created AS created, "
-    "a.done AS done, rivers, "
+    "a.done AS done, a.river_order AS river_order, rivers, "
     "collect(d.date) AS away ORDER BY created"
 )
 READ_APPLICATIONS = (
@@ -163,7 +165,7 @@ SAVE_APPLICANT = (
     "MERGE (a:Applicant {party: $key, name: $name}) ON CREATE SET a.created = $now "
     "MERGE (a)-[:IN]->(p) "
     "SET a.flow = $flow, a.temperature = $temperature, a.priority = $priority, "
-    "a.weekday = $weekday, a.done = null "
+    "a.weekday = $weekday, a.river_order = $river_order, a.done = null "
     "WITH a OPTIONAL MATCH (a)-[o:PREFERS]->() DELETE o "
     "WITH DISTINCT a OPTIONAL MATCH (a)-[w:AWAY]->() DELETE w"
 )
@@ -370,6 +372,7 @@ def read(session: Session, key: str) -> Party | None:
             sorted(native(day) for day in record["away"]),
             native(record["done"]),
             config.DEFAULT_WEEKDAY if weekday is None else weekday,
+            record.get("river_order"),
         )
     applications = [
         Application(
@@ -461,6 +464,11 @@ def save_applicant(session: Session, key: str, name: str, applicant: Applicant) 
                 temperature=blank(applicant.temperature),
                 priority=blank(applicant.priority),
                 weekday=blank(applicant.weekday),
+                river_order=(
+                    None
+                    if applicant.river_order is None
+                    else list(applicant.river_order)
+                ),
             )
         )
         tx.run(SAVE_PREFERS, **who, rivers=rivers).consume()

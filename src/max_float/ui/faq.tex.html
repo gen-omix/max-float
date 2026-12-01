@@ -18,6 +18,7 @@
   .page { max-width: 820px; margin: auto; padding: 16px 16px 96px; }
   .top { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
   .top a { color: var(--ink); font-weight: 700; font-size: 20px; text-decoration: none; }
+  .top a.code { margin-left: auto; color: var(--accent); font-size: 15px; font-weight: 600; }
   h1 { font-size: 28px; line-height: 1.2; margin: 0 0 20px; }
   h3 { font-size: 17px; margin: 26px 0 6px; }
   h4 { font-size: 15px; margin: 22px 0 6px; }
@@ -52,6 +53,7 @@
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { font-weight: 650; }
   td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
+  td.date { white-space: nowrap; }
   code { font-size: 0.9em; background: #ecebe5; border-radius: 4px; padding: 1px 4px; }
   .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
   .flow span {
@@ -72,7 +74,7 @@
 </head>
 <body>
 <div class="page">
-  <header class="top"><a href="/">max-float</a></header>
+  <header class="top"><a href="/">max-float</a><a class="code" href="https://github.com/gen-omix/max-float" target="_blank" rel="noopener">Code on GitHub</a></header>
   <h1>Frequently asked questions</h1>
 
   <details id="basics">
@@ -167,6 +169,32 @@
     <div class="answer">
       <p>So your team can tell who's who. Each person's preferences, days away and applications are kept under their name, and the plan tells each person which dates to list on their own application.</p>
       <p>max-float never checks your name against anything. Anyone with your team's link can see it, as can the developer, who looks after the database. If you'd rather stay private, use a nickname or a made-up name, as long as your team knows which one is you.</p>
+    </div>
+  </details>
+
+  <details id="availability">
+    <summary>How does availability work, and what does the trip length do?</summary>
+    <div class="answer">
+      <p>On your tab, mark the days you <strong>can't</strong> go on the calendar. Tap a day, or drag across several. If you're free only a little, <strong>Set all dates unavailable</strong> marks the whole season, and then you can clear the days you can go.</p>
+      <p>A launch date only counts for you if you're free for the <strong>whole trip</strong>, from launch day through the trip length. A single day away anywhere in that stretch rules the date out for you. So the trip length matters:</p>
+      <ul>
+        <li>Each river has its own trip length, set beside the river's name on the Team tab, or on your own tab if you're planning alone.</li>
+        <li>It starts at the river's longest allowed trip, such as 8 days on the Middle Fork Salmon or 5 on the Gates of Lodore.</li>
+        <li>A shorter trip needs fewer free days in a row, so more launch dates count for everyone.</li>
+      </ul>
+      <p>A team applies for the same dates where it can. A date counts for the team when at least one of the river's applicants is free for it, unless the team raises the minimum, under <strong>Launch only when at least _ of _ can go</strong>. If you aren't free for the team's dates, you get the best dates you are free for.</p>
+      <p>Every date your application could list but doesn't is a chance given away. If you're free for fewer dates than your application can list, max-float first widens your settings to the nearest flows, temperatures and weekdays so every choice gets used, and marks those dates as widened. If you're free for too few dates even then, your application lists fewer dates than it could, and a red warning stays on your tab and the Team tab until you free up more days or shorten the trip.</p>
+      <p>Typical flow and temperature for each date are worked out over the river's longest trip, whatever trip length you set.</p>
+    </div>
+  </details>
+
+  <details id="overlap">
+    <summary>Should I avoid overlapping trips?</summary>
+    <div class="answer">
+      <p>Probably not, which is why it's off unless you turn it on.</p>
+      <p>If you apply for more than one river, some of your dates on different rivers may overlap. Winning permits for both is unlikely: on these rivers, fewer than 1 in 20 applications wins anything. If it does happen, you can decline one.</p>
+      <p>Turning on <strong>Avoid overlapping trips</strong> asks you to rank your rivers. Wherever two of your trips would overlap, max-float keeps the date on the river you ranked higher and gives your other application different dates. Those are dates it judged less good, so your chance of a permit goes down.</p>
+      <p>It's worth it only if you truly couldn't take one of two overlapping trips and couldn't decline a permit. It applies to your own applications only; each person on the team chooses for themselves.</p>
     </div>
   </details>
 
@@ -315,7 +343,18 @@
       <p>over every way of filling the applications that the rules allow.</p>
       <div class="plain"><p><strong>In plain terms:</strong> of every way to assign dates to people that the rules allow, the flow finds the one that gives the team the best chance of at least one permit it will enjoy, and it does that without trying them one by one.</p></div>
       <p>It's solved in milliseconds, twice: first to set each river's share of applications, then at each river's own priority with that share fixed, so a river's preferences change which dates it gets, never how many.</p>
-      <p><strong>Why not a greedy algorithm?</strong> Greedy is the obvious alternative, so the flow has to earn its place: let each person, one after another, take the best dates still worth taking. It's simple and fast, but its answer depends on who goes first. Say Ana is free on June 1 and June 5, Ben only on June 1, June 1 is a little better, and each lists one date. If Ana picks first, Ana takes June 1. Then Ben's only option is June 1 too, so their two applications split one date's permits while June 5 goes unused. The flow puts Ana on June 5 and Ben on June 1. Whether piling a team onto one date beats spreading it out depends on the numbers, and the flow weighs that exactly, for everyone at once.</p>
+      <p><strong>Why not a greedy algorithm?</strong> The obvious, simpler way to plan is greedy: go through the team one person at a time, and give each person the best dates still open. It's fast, but each person's picks ignore everyone after them, so the result depends on who happens to go first.</p>
+      <p>A small example. Ana and Ben each list one date. June 1 is slightly better than June 5. Ana can go either day, but Ben can only go June 1.</p>
+      <div class="table">
+        <table>
+          <thead><tr><th></th><th>Ana</th><th>Ben</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td>Greedy, Ana first</td><td class="date">June 1</td><td class="date">June 1</td><td>Both applications compete for June 1's permits, and June 5 goes unused</td></tr>
+            <tr><td>Min-cost flow</td><td class="date">June 5</td><td class="date">June 1</td><td>Two different dates, so two separate chances</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The flow looks at everyone's options at once, so Ana's pick leaves room for Ben. That doesn't mean it always spreads a team out: when one date is much better, several applications on it can beat spreading them. The flow weighs that trade-off exactly, for the whole team together.</p>
       <p><strong>Why a hybrid.</strong> The flow is exact for a simplified model in which each choice is its own ticket. The replays are exact about the lottery, but searching every combination of dates against them is slow. So max-float uses each for what it does best. The flow finds a strong, consistent set of dates for the whole team in milliseconds. The replays then fix what the flow can't see:</p>
       <ol>
         <li><strong>Rank order.</strong> In each draw, an application wins the first of its dates still open when its turn comes, so listing them most valuable first is never worse. That alone raised the chance of a permit in conditions the team likes by 12.7%.</li>
@@ -334,9 +373,10 @@
 
       <h4>Fairness and fallbacks</h4>
       <ul>
-        <li><strong>Locked-in teams:</strong> other teams' locked-in applications thin a date's odds and every fill, <tex>p_d \leftarrow p_d \cdot \hat a_d / (\hat a_d + n_d)</tex>, where <tex>n_d</tex> is how many of their applications list <tex>d</tex>. In plain terms: a date expected to draw 54 applications, with 10 more already locked in by other teams, keeps 54 of 64 parts of its odds, about 84%.</li>
+        <li><strong>Locked-in teams:</strong> other teams' locked-in applications thin a date's odds and every fill, <tex>p_d \leftarrow p_d \cdot \hat a_d / (\hat a_d + n_d)</tex>, where <tex>n_d</tex> is how many of their applications list <tex>d</tex>. In plain terms: every application another team has locked in for a date is one more application competing for the same permits. On the Middle Fork, May 29 is expected to draw 54 applications. If other teams lock in 10 more, 64 applications are after the same permits, so the date's odds drop from 2.0% to about 1.7%.</li>
         <li><strong>The nudge:</strong> <tex>\nu_d = 1 + \sigma u_d</tex>, with <tex>u_d</tex> uniform on <tex>[{-1}, 1]</tex> and fixed by the team's seed. Its size <tex>\sigma</tex> falls from 0.2 for typical preferences to 0.01 for unusual ones, which are already spread out. In plain terms: each team multiplies each date's worth by its own fixed random number between 0.8 and 1.2, so near-ties break differently for different teams.</li>
-        <li><strong>Widening:</strong> if a team's No ratings leave fewer dates than an application can list, the plan adds the nearest categories and weekdays until there are enough, and marks the dates it took because of them.</li>
+        <li><strong>Widening:</strong> if a team's No ratings leave fewer dates than an application can list, for the team or for any one person among the dates they're free for, the plan adds the nearest categories and weekdays until there are enough, and marks the dates it took because of them. Someone free for too few dates even then gets a warning that stays until it's fixed.</li>
+        <li><strong>Overlapping trips:</strong> someone who turns this on ranks their rivers. While two of their dates on different rivers would overlap, the lower-ranked one is taken off their options and that lottery is solved again. Each round removes one option, so it always finishes.</li>
       </ul>
       <p>The main assumptions: the 2027 crowd looks like the latest season's; the backup habits come from two rivers in one year; and the Dinosaur split is a model estimate.</p>
     </div>
@@ -362,6 +402,7 @@
         <li><strong>Continuous integration.</strong> Every push and pull request runs the linter, the formatter check and the full test suite on GitHub Actions, and the project's rule is that every commit passes all three. Work happens on feature branches merged through pull requests. Over 300 tests run offline, against a fake database driver and in-memory data, so CI needs no credentials or network. Dependencies are pinned in a lockfile, so CI and production install the same versions. The notebooks behind this page's figures are linted too, and give the same figures each time they run.</li>
         <li><strong>Scale of the work.</strong> About 5,000 lines of Python and 4,000 lines of tests, built in about five weeks and 120 commits.</li>
       </ul>
+      <p>The code is on GitHub at <a href="https://github.com/gen-omix/max-float" target="_blank" rel="noopener">github.com/gen-omix/max-float</a>.</p>
     </div>
   </details>
 

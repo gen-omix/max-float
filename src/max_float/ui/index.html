@@ -25,6 +25,51 @@
   .top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
   .top h1 { margin-right: auto; }
   .top a { color: var(--accent); font-weight: 600; }
+  /* The FAQ, from the top of every page and beside the parts it explains. */
+  .top a.faq, a.faq-button {
+    display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--accent); border-radius: 999px;
+    padding: 4px 12px 4px 6px; background: #fff; text-decoration: none; font-weight: 600; color: var(--accent);
+  }
+  .top a.faq::before, a.faq-button::before {
+    content: "?"; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+    border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700;
+  }
+  .top a.faq:hover, a.faq-button:hover { background: var(--accent-soft); }
+  a.faq-help {
+    display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: 8px;
+    border-radius: 50%; border: 1.5px solid var(--accent); background: #fff; color: var(--accent);
+    font-size: 13px; font-weight: 700; line-height: 1; text-decoration: none; vertical-align: 2px;
+  }
+  a.faq-help:hover { background: var(--accent-soft); }
+  a.faq-link { color: var(--accent); font-weight: 600; }
+  #banner a.faq-link { color: #fff; text-decoration: underline; }
+  .cover .faq-line, .guide .faq-line { margin: 14px 0 0; }
+  /* A lottery's permit page on Recreation.gov, beside its applications. */
+  a.apply {
+    display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; padding: 3px 12px; border-radius: 999px;
+    background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; vertical-align: 1px;
+  }
+  a.apply:hover { background: #164a8a; }
+  /* An applicant who avoids overlapping trips ranks their rivers. */
+  .overlap { margin-top: 12px; }
+  .overlap .toggle { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .overlap .toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .overlap .why { color: var(--muted); font-size: 13px; margin: 4px 0 8px 26px; }
+  .overlap .ranking { margin-left: 26px; }
+  .overlap .ranking .options { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .overlap .rank {
+    font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px;
+    border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; box-shadow: inset 3px 0 0 var(--river);
+  }
+  .overlap .rank .number {
+    display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%;
+    border: 1.5px dashed var(--line); font-size: 11px; font-weight: 700;
+  }
+  .overlap .rank.ranked .number { border: 0; background: var(--ink); color: #fff; }
+  .overlap .rank:disabled { cursor: default; color: var(--ink); }
+  .overlap .rank:disabled:not(.ranked) { opacity: 0.6; }
+  .overlap.missing .ranking { border-radius: 6px; box-shadow: 0 0 0 2px var(--critical); padding: 4px 6px; }
+  .overlap.missing .ranking .need { color: var(--critical); font-weight: 600; }
   /* Everything the open tab sets sits on one sheet in that tab's color, joined to
      its tab. */
   .sheet {
@@ -233,7 +278,7 @@
   .widened-tag { margin-left: 6px; color: var(--critical); font-size: 12px; font-weight: 700; }
   .chip.widened { box-shadow: 0 0 0 2px var(--critical); }
   .drafts .draft-date.widened { border-color: var(--critical); }
-  .applications h3 a { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .applications h3 a.apply { margin-left: auto; color: #fff; }
   .ratings .no-share .name { color: #8b8a84; }
   .ratings .added .name { color: var(--critical); font-weight: 600; }
   .ratings .bar { height: 8px; background: #efeee9; border-radius: 4px; overflow: hidden; margin-left: 6px; }
@@ -443,35 +488,33 @@
   .river-launches tr.launch[aria-expanded="true"] .more::after { content: "\25BE"; }
   .river-launches tr.launch:hover .more, .river-launches tr.launch:focus-visible .more { border-color: var(--accent); }
   /* A launch's past years, one column each, like a forecast: the trip's low to
-     high and its mean flow on bands for their categories, and its odds on the
-     middle half of its river's dates. */
+     high and its mean flow on bands for their categories, named on the left, and
+     its odds against its river's median date. */
   .years { display: flex; gap: 0; overflow-x: auto; padding: 6px 0 4px; font-variant-numeric: tabular-nums; }
   .years .year { flex: 1 0 58px; display: flex; flex-direction: column; align-items: center; font-size: 12px; }
-  .years .captions { flex: 0 0 150px; align-items: stretch; position: sticky; left: 0; background: var(--surface); padding-right: 8px; color: var(--muted); z-index: 2; }
+  .years .captions { flex: 0 0 120px; align-items: stretch; position: sticky; left: 0; background: var(--surface); padding-right: 8px; color: var(--muted); z-index: 2; }
   .years strong { font-size: 13px; height: 20px; }
+  .years .track-title { height: 18px; width: 100%; font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: visible; }
   .years .track { position: relative; width: 100%; height: 100px; }
   .years .band { position: absolute; left: 0; right: 0; }
-  .years .median { position: absolute; left: 6px; right: 6px; height: 2px; margin-top: -1px; background: #6e6c66; }
+  .years .median { position: absolute; left: 2px; right: 2px; height: 2px; margin-top: -1px; background: #6e6c66; }
   .years .arrow { position: absolute; left: 50%; top: 0; margin-left: -6px; }
   .years .dot { position: absolute; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; }
   .years .bar { position: absolute; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; }
+  .years .flow-bar { position: absolute; left: 50%; width: 18px; margin-left: -9px; border-radius: 4px 4px 0 0; min-height: 2px; }
   .years .value { position: absolute; left: 0; right: 0; text-align: center; line-height: 14px; color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
   .years .value.none { top: 50%; margin-top: -7px; color: var(--muted); }
   .years .category { height: 28px; color: var(--muted); text-align: center; line-height: 14px; margin: 4px 0 6px; }
-  .years .captions .name { position: absolute; left: 0; right: 40px; top: 50%; transform: translateY(-50%); line-height: 15px; }
-  .years .captions .tick { position: absolute; right: 0; width: 38px; text-align: right; font-size: 10px; line-height: 12px; margin-top: -6px; }
-  .years .captions .odds-key { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
-  .years .captions .odds-key .name { position: static; transform: none; }
-  .years .key-item { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; line-height: 13px; }
+  .years .level { position: absolute; right: 0; transform: translateY(-50%); font-size: 11px; line-height: 13px; color: var(--ink); white-space: nowrap; padding-right: 6px; border-right: 4px solid transparent; }
+  .years .level.tick { border-right: 0; padding-right: 0; color: var(--muted); }
+  .years .odds-key { display: flex; flex-direction: column; gap: 3px; min-height: 48px; padding-top: 6px; width: 100%; }
+  .years .key-item { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; line-height: 13px; white-space: nowrap; }
   .years .swatch { flex: none; }
-  .years .swatch.round { width: 9px; height: 9px; border-radius: 50%; }
   .years .swatch.block { width: 12px; height: 10px; border-radius: 2px; }
   .years .swatch.line { width: 12px; height: 2px; }
   @media (max-width: 600px) {
-    .years .captions { flex-basis: 112px; }
-    .years .captions .name { right: 34px; font-size: 11px; }
-    .years .captions .tick { width: 32px; }
-    .years .key-item { font-size: 10px; gap: 4px; }
+    .years .captions { flex-basis: 104px; }
+    .years .level, .years .key-item { font-size: 10px; }
   }
   .river-launches .count { font-weight: 400; color: var(--muted); margin-left: 6px; }
   table { border-collapse: collapse; width: 100%; margin-top: 6px; }
@@ -500,7 +543,7 @@
 </head>
 <body>
 <div class="page">
-  <header class="top"><h1>max-float</h1><a href="/">Change team</a><a href="/faq" target="_blank" rel="noopener">FAQ</a></header>
+  <header class="top"><h1>max-float</h1><a href="/">Change team</a><a class="faq" href="/faq" target="_blank" rel="noopener">FAQ</a></header>
   <nav class="tabs" id="tabs" aria-label="Applicants"></nav>
   <div class="sheet" id="sheet">
     <div class="status" id="status" hidden>
@@ -537,12 +580,12 @@
     <div class="layout">
       <aside>
         <div class="panel" id="preferences"></div>
-        <div class="panel" id="rivers-panel"><h2 id="rivers-title"></h2><div id="rivers"></div></div>
+        <div class="panel" id="rivers-panel"><h2><span id="rivers-title"></span><a class="faq-help" href="/faq#flow-levels" target="_blank" rel="noopener" title="How the flow levels are defined" aria-label="How the flow levels are defined (FAQ)">?</a></h2><div id="rivers"></div></div>
       </aside>
       <main>
         <section class="panel">
           <div class="heading">
-            <h2 id="calendar-title"></h2>
+            <h2><span id="calendar-title"></span><a class="faq-help" href="/faq#availability" target="_blank" rel="noopener" title="How availability works" aria-label="How availability works (FAQ)">?</a></h2>
             <div class="actions">
               <button type="button" class="secondary" id="all-away">Set all dates unavailable</button>
               <button type="button" class="secondary danger" id="clear-dates">Clear dates</button>
@@ -555,7 +598,7 @@
         </section>
         <div id="out" hidden>
           <section class="panel">
-            <h2 id="odds-title">Odds of at least one permit</h2>
+            <h2><span id="odds-title">Odds of at least one permit</span><a class="faq-help" href="/faq#statistics" target="_blank" rel="noopener" title="How the odds work" aria-label="How the odds work (FAQ)">?</a></h2>
             <p class="headline" id="headline"></p>
             <div class="chart" id="odds"></div>
           </section>
@@ -573,11 +616,11 @@
 <dialog class="guide" id="guide" aria-labelledby="guide-title"></dialog>
 <dialog class="guide split-choices" id="split" aria-labelledby="split-title"></dialog>
 <div class="cover" id="cover" role="dialog" aria-modal="true" aria-labelledby="cover-title" hidden></div>
-<div class="busy" id="busy" role="status" hidden><span class="spinner"></span>Updating dates…</div>
+<div class="busy" id="busy" role="status" hidden><span class="spinner"></span><span id="busy-words">Updating dates…</span></div>
 <script>
 // The settings on screen: the party's before it has a name, then the tab's.
-const state = { flow: [], temperature: [], weekday: [], priority: null, rivers: {}, away: new Set(), awayBy: null, minimum: null };
-const empty = { launches: [], odds: [], widened: {}, unavailable: [] };
+const state = { flow: [], temperature: [], weekday: [], priority: null, rivers: {}, away: new Set(), awayBy: null, minimum: null, riverOrder: null };
+const empty = { launches: [], odds: [], widened: {}, unavailable: [], short: [] };
 let scales = {}, rivers = [], latest = 0, plan = empty;
 // The party, once there is one, as the API gives it, and the tab that's open:
 // "team" or an applicant's name.
@@ -922,10 +965,10 @@ function defaultSets() {
 // The preferences for every river, titled by whose they are, with what to do
 // beside each part while it can be set.
 function preferencesPanel() {
-  const words = el("span"), title = el("h2", {}, el("span", { class: "step", "aria-hidden": "true" }, "2"), words);
+  const words = el("span"), title = el("h2", {}, el("span", { class: "step", "aria-hidden": "true" }, "2"), words, faqHelp("settings", "What the settings do"));
   const sub = el("p", { class: "sub" }), splits = el("div");
   const root = document.getElementById("preferences");
-  root.append(title, sub, ...defaultSets(), splits, minimumControl());
+  root.append(title, sub, ...defaultSets(), splits, overlapControl(), minimumControl());
   splitControls(splits);
   syncs.push(() => {
     const own = mode() !== "team";
@@ -946,6 +989,11 @@ function preferencesPanel() {
 }
 
 // A ? that opens a short definition on hover or focus, or on a tap.
+// A link to an answer in the FAQ, in a new tab: as words, or as a "?" beside a
+// title.
+const faqLink = (anchor, text) => el("a", { class: "faq-link", href: `/faq#${anchor}`, target: "_blank", rel: "noopener" }, text);
+const faqHelp = (anchor, label) => el("a", { class: "faq-help", href: `/faq#${anchor}`, target: "_blank", rel: "noopener", title: label, "aria-label": `${label} (FAQ)` }, "?");
+
 function info(id, text) {
   const tip = el("span", { role: "tooltip", id }, text);
   const button = el("button", { type: "button", "aria-describedby": id, "aria-label": "What's this?" }, "?");
@@ -1034,6 +1082,58 @@ function unsplit() {
   const groups = sharedGroups();
   document.querySelectorAll("#preferences .split").forEach((fieldset, index) => fieldset.classList.toggle("missing", !placedAll(groups[index])));
   (document.querySelector("#preferences .split.missing") ?? root)?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// An applicant applying for more than one river can avoid overlapping trips. It's
+// off unless they turn it on, and then they rank their rivers, tapping them most
+// important first: where two of their trips would overlap, the plan keeps the one
+// on the higher river. Done needs every river ranked.
+const orderedAll = () => state.riverOrder === null || mode() !== "applicant" || chosen().length < 2
+  || chosen().every((river) => state.riverOrder.includes(river.name));
+function overlapControl() {
+  const root = el("fieldset", { class: "overlap" });
+  const toggle = el("input", { type: "checkbox" });
+  const need = el("p", { class: "need" });
+  const options = el("div", { class: "options" });
+  const again = el("button", { type: "button", class: "secondary" }, "Start over");
+  const ranking = el("div", { class: "ranking" }, need, options, again);
+  root.append(
+    el("label", { class: "toggle" }, toggle, "Avoid overlapping trips"),
+    el("p", { class: "why" }, "Most people should leave this off. Winning permits for two trips that overlap is unlikely, and if it happens, you can turn one down. Avoiding overlap gives up some of your best dates, which lowers your odds. ", faqLink("overlap", "More in the FAQ")),
+    ranking);
+  toggle.addEventListener("change", () => { state.riverOrder = toggle.checked ? [] : null; root.classList.remove("missing"); edited(); });
+  again.addEventListener("click", () => { state.riverOrder = []; edited(); });
+  syncs.push(() => {
+    const on = chosen();
+    root.hidden = mode() !== "applicant" || on.length < 2;
+    if (root.hidden) return;
+    const editable = prefsEditable();
+    toggle.checked = state.riverOrder !== null;
+    toggle.disabled = !editable;
+    ranking.hidden = state.riverOrder === null;
+    if (ranking.hidden) { root.classList.remove("missing"); return; }
+    const order = state.riverOrder.filter((name) => on.some((river) => river.name === name));
+    need.replaceChildren(order.length === on.length
+      ? `If two of ${tab}'s trips would overlap, max-float keeps the one on the river ranked higher.`
+      : `Tap ${tab}'s rivers in order, the one to keep first if two trips would overlap.`);
+    if (order.length === on.length) root.classList.remove("missing");
+    options.replaceChildren(...on.map((river) => {
+      const place = order.indexOf(river.name);
+      const button = el("button", { type: "button", class: `rank${place >= 0 ? " ranked" : ""}`, disabled: !editable || place >= 0 },
+        el("span", { class: "number" }, place >= 0 ? String(place + 1) : ""), river.name);
+      button.style.setProperty("--river", colorOf(river.name));
+      button.addEventListener("click", () => { state.riverOrder = [...order, river.name]; edited(); });
+      return button;
+    }));
+    again.disabled = !editable || order.length === 0;
+  });
+  return root;
+}
+// Done while avoiding overlap with a river unranked: mark it, and go there.
+function unordered() {
+  const root = document.querySelector("#preferences .overlap");
+  root?.classList.add("missing");
+  root?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 function hasOwn(river) {
@@ -1244,7 +1344,8 @@ function guide() {
   calendar(months, { launches: false });
   const third = step("Step 3 of 3", [datesTitle], datesWhy, el("div", { class: "buttons" }, allAway, clear), months,
     el("div", { class: "actions" }, toBack, finish));
-  dialog.append(first, second, third);
+  dialog.append(first, second, third,
+    el("p", { class: "faq-line" }, el("a", { class: "faq-button", href: "/faq", target: "_blank", rel: "noopener" }, "Questions? Read the FAQ")));
   const go = (to) => {
     guideStep = to;
     [first, second, third].forEach((section, index) => { section.hidden = to !== index + 1; });
@@ -1294,9 +1395,11 @@ function guide() {
       el("li", {}, "Selecting \u201cNo\u201d will entirely exclude dates that typically have that condition, e.g., most people will probably want to select \u201cNo\u201d for Flow = \u201cnot running\u201d."),
       el("li", {}, "These are ", named(who, "'s"), " default preferences for all rivers. ", named(who, "'s"),
         " preferences for each individual river can be updated in the \u201cIndividual river preferences\u201d section."),
-      el("li", {}, named(who, "'s"), " preference settings can be updated at any time until the team locks in to get their dates."));
+      el("li", {}, named(who, "'s"), " preference settings can be updated at any time until the team locks in to get their dates."),
+      el("li", {}, faqLink("settings", "What the settings do"), " and ", faqLink("flow-levels", "how the flow levels are defined"), ", in the FAQ."));
     datesTitle.replaceChildren("When is ", named(who), " not available?");
-    datesWhy.replaceChildren("Select the dates ", named(who), " ", el("strong", {}, "is not"), " available this season.");
+    datesWhy.replaceChildren("Select the dates ", named(who), " ", el("strong", {}, "is not"), " available this season. A launch date only counts if ",
+      named(who), " is free for the whole trip, from launch day through the trip length set for that river. ", faqLink("availability", "How availability works"));
     dialog.showModal();
     go(chosen().length === 0 ? 1 : 2);
   };
@@ -1638,9 +1741,11 @@ function together(launches) {
 const shownOdds = (launch) => (mode() === "team" ? launch.party_odds : launch.odds);
 
 // A launch's past years, like a forecast: a column for each year. The trip's
-// high and low and its mean flow sit on bands for their river's categories, with
-// the values and the categories they were. The date's odds that year sit on the
-// middle half of its river's dates that year, with an arrow from the median date.
+// high and low sit on bands for the temperature categories, and its mean flow is
+// a bar on bands for its river's flow categories, each band named on the left,
+// with the values and the categories they were. The date's odds each year are
+// against its river's median date that year, on a scale from the most any date
+// lost against it to the most any gained.
 const shown = new Set();
 const cfs = (value) => (value >= 10000 ? `${(value / 1000).toFixed(0)}k` : value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(Math.round(value)));
 // Odds as the page shows them in a launch's past years, to a tenth of a percent
@@ -1648,14 +1753,18 @@ const cfs = (value) => (value >= 10000 ? `${(value / 1000).toFixed(0)}k` : value
 const shortPercent = (odds) => (odds * 100 < 0.05 ? "<0.1%" : `${odds * 100 >= 10 ? Math.round(odds * 100) : (odds * 100).toFixed(1)}%`);
 // Odds to a hundredth of a percent, for hovering.
 const exactPercent = (odds) => `${(odds * 100).toFixed(2)}%`;
-const SHADES = { high: "#d6453d", low: "#2a78d6", between: "#8a8a84", mark: "#1f1f1f", up: "#1baf7a", down: "#d6453d", typical: "#dcd9d0", median: "#6e6c66" };
+const SHADES = { high: "#d6453d", low: "#2a78d6", between: "#8a8a84", flow: "rgba(31, 31, 31, 0.72)", up: "#1baf7a", down: "#d6453d", every: "#ebe9e2", middle: "#d3d0c6", median: "#6e6c66" };
 // A band for each category, from "not running" to "extra spicy high", and from
 // "cold" to "extra hot".
 const FLOW_BANDS = ["#e4e4e4", "#f9d6b4", "#eaf2fb", "#d3e4f7", "#adcbef", "#86acdd", "#f4cdc6"];
 const HEAT_BANDS = ["#d5e3f5", "#e5edf7", "#f3f1e8", "#fbe7cc", "#f8cfb2", "#f0ad9f"];
 // Each track is this tall, with room above and below its marks for a label.
 const TRACK = 100, PAD = 20;
-const FLOOR = 0.0005;
+// Odds against the median date, as a multiple, are never shown under this.
+const LEAST_TIMES = 0.1;
+// The multiples marked on the odds scale, the median first, then outward, each
+// shown where it leaves room to read the ones before it.
+const TIMES = [[1, "×1"], [2, "×2"], [1 / 2, "×½"], [4, "×4"], [1 / 4, "×¼"], [8, "×8"], [1 / 8, "×⅛"], [16, "×16"]];
 
 function scaleOf(low, high, log) {
   const at = log ? Math.log : (value) => value;
@@ -1663,32 +1772,35 @@ function scaleOf(low, high, log) {
   return (value) => PAD + (1 - (at(value) - from) / Math.max(to - from, 1e-9)) * (TRACK - 2 * PAD);
 }
 
-// Bands across a track for the categories that start at `starts`, between
-// `low` and `high`, the lowest and highest in view running to the track's edges.
-function bands(track, starts, colors, low, high, y) {
+// Each category's band between `low` and `high`, as its top and bottom on the
+// track, the lowest and highest in view running to the track's edges.
+function spans(starts, low, high, y) {
   const edges = [low, ...starts, high];
-  colors.forEach((color, index) => {
+  return edges.slice(0, -1).map((_, index) => {
     const from = Math.max(edges[index], low), to = Math.min(edges[index + 1], high);
-    if (to <= from) return;
-    const top = to >= high ? 0 : y(to), bottom = from <= low ? TRACK : y(from);
+    return to <= from ? null : { top: to >= high ? 0 : y(to), bottom: from <= low ? TRACK : y(from) };
+  });
+}
+
+function bands(track, starts, colors, low, high, y) {
+  spans(starts, low, high, y).forEach((span, index) => {
+    if (!span) return;
     const band = el("span", { class: "band" });
-    band.style.cssText = `top: ${top}px; height: ${bottom - top}px; background: ${color};`;
+    band.style.cssText = `top: ${span.top}px; height: ${span.bottom - span.top}px; background: ${colors[index]};`;
     track.append(band);
   });
 }
 
-// A caption for a track: its name, and where each category starts that's in
-// view, leaving out any too close to the one below it to read.
-function caption(name, starts, low, high, y, said) {
-  const track = el("div", { class: "track" }, el("span", { class: "name" }, name));
-  let last = Infinity;
-  for (const start of starts) {
-    if (start <= low || start >= high || last - y(start) < 12) continue;
-    const tick = el("span", { class: "tick" }, said(start));
-    tick.style.top = `${y(start)}px`;
-    track.append(tick);
-    last = y(start);
-  }
+// The names of a track's categories, each in the middle of its band where the
+// band is tall enough to read.
+function levels(names, starts, colors, low, high, y) {
+  const track = el("div", { class: "track" });
+  spans(starts, low, high, y).forEach((span, index) => {
+    if (!span || span.bottom - span.top < 11) return;
+    const name = el("span", { class: "level" }, names[index]);
+    name.style.cssText = `top: ${(span.top + span.bottom) / 2}px; border-color: ${colors[index]};`;
+    track.append(name);
+  });
   return track;
 }
 
@@ -1701,27 +1813,39 @@ function years(history, riverName) {
   const heat = scaleOf(coolest, hottest, false);
   const starts = river?.flow_starts ?? [];
   const flows = known(history.map((year) => year.flow_cfs));
-  const least = Math.min(...flows.map((value) => value / 1.3), starts.length ? starts[0] * 0.8 : Infinity);
-  const most = Math.max(...flows.map((value) => value * 1.3), starts.length ? starts[starts.length - 1] * 1.15 : 0);
-  const water = scaleOf(Math.max(least, 1), Math.max(most, 2), true);
-  // Odds on a log scale, as they run from hundredths of a percent to several
-  // percent, with anything under the lowest shown as it.
-  const all = known(history.flatMap((year) => [year.odds, year.river_q1, year.river_median, year.river_q3]));
-  const oddsLow = Math.max(Math.min(...all, 1) * 0.8, FLOOR), oddsHigh = Math.max(...all, FLOOR * 2) * 1.25;
-  const chance = scaleOf(oddsLow, oddsHigh, true);
+  const least = Math.max(Math.min(...flows.map((value) => value / 1.3), starts.length ? starts[0] * 0.8 : Infinity), 1);
+  const most = Math.max(...flows.map((value) => value * 1.3), starts.length ? starts[starts.length - 1] * 1.15 : 0, 2);
+  const water = scaleOf(least, most, true);
+  // Odds as a multiple of the river's median date that year, on a log scale from
+  // the most any date lost against it, in any year, to the most any gained.
+  const times = (value, year) => Math.max(value / year.river_median, LEAST_TIMES);
+  const compared = history.filter((year) => year.river_median);
+  const multiples = compared.flatMap((year) => known([year.odds, year.river_min, year.river_max]).map((value) => times(value, year)));
+  const lowest = Math.min(...multiples, 1) / 1.15, highest = Math.max(...multiples, 1) * 1.15;
+  const against = scaleOf(lowest, highest, true);
   const none = () => el("span", { class: "value none" }, "—");
   const dot = (color, at) => { const node = el("span", { class: "dot" }); node.style.cssText = `top: ${at}px; background: ${color};`; return node; };
   const label = (text, at, above) => { const node = el("span", { class: "value" }, text); node.style.top = `${above ? at - 21 : at + 7}px`; return node; };
+  const heading = (text = "") => el("div", { class: "track-title" }, text);
+  const timesTrack = el("div", { class: "track" });
+  const marked = [];
+  for (const [multiple, said] of TIMES) {
+    const at = against(multiple);
+    if (multiple < lowest || multiple > highest || marked.some((other) => Math.abs(other - at) < 12)) continue;
+    const tick = el("span", { class: "level tick" }, said);
+    tick.style.top = `${at}px`;
+    timesTrack.append(tick);
+    marked.push(at);
+  }
   const swatch = (kind, color) => { const node = el("span", { class: `swatch ${kind}` }); node.style.background = color; return node; };
-  const key = (mark, text) => el("span", { class: "key-item" }, mark, text);
   const captions = el("div", { class: "year captions" }, el("strong"),
-    caption("High and low (°F)", scales.temperatureStarts, coolest, hottest, heat, (value) => `${value}°`), el("span", { class: "category" }),
-    caption("Flow (cfs)", starts, Math.max(least, 1), Math.max(most, 2), water, cfs), el("span", { class: "category" }),
-    el("div", { class: "track odds-key" }, el("span", { class: "name" }, "Odds"),
-      key(swatch("round", SHADES.up), "This date, above the median"),
-      key(swatch("round", SHADES.down), "This date, below it"),
-      key(swatch("block", SHADES.typical), "Middle half of the river's dates"),
-      key(swatch("line", SHADES.median), "The river's median date")));
+    heading("High and low (°F)"), levels(scales.temperature, scales.temperatureStarts, HEAT_BANDS, coolest, hottest, heat), el("span", { class: "category" }),
+    heading("Flow (cfs)"), levels(scales.flow, starts, FLOW_BANDS, least, most, water), el("span", { class: "category" }),
+    heading("Odds against the river's median date that year"), timesTrack,
+    el("div", { class: "odds-key" },
+      el("span", { class: "key-item" }, swatch("block", SHADES.every), "Worst to best date"),
+      el("span", { class: "key-item" }, swatch("block", SHADES.middle), "Middle half"),
+      el("span", { class: "key-item" }, swatch("line", SHADES.median), "Median date")));
   return el("div", { class: "years" }, captions, ...history.map((year) => {
     const temperature = el("div", { class: "track" });
     bands(temperature, scales.temperatureStarts, HEAT_BANDS, coolest, hottest, heat);
@@ -1735,48 +1859,53 @@ function years(history, riverName) {
       if (year.low_f !== null) temperature.append(dot(SHADES.low, low), label(`${Math.round(year.low_f)}°`, low, false));
     }
     const flow = el("div", { class: "track" });
-    bands(flow, starts, FLOW_BANDS, Math.max(least, 1), Math.max(most, 2), water);
+    bands(flow, starts, FLOW_BANDS, least, most, water);
     if (year.flow_cfs === null) flow.append(none());
     else {
-      const at = water(year.flow_cfs);
-      flow.append(dot(SHADES.mark, at), label(cfs(year.flow_cfs), at, true));
+      const top = water(year.flow_cfs);
+      const bar = el("span", { class: "flow-bar" });
+      bar.style.cssText = `top: ${top}px; height: ${TRACK - top}px; background: ${SHADES.flow};`;
+      flow.append(bar, label(cfs(year.flow_cfs), top, true));
     }
-    // The middle half of the river's dates that year, its median date as a line,
-    // and this date's odds, with an arrow from the median: green up, red down.
+    // The river's dates that year, worst to best and the middle half, against
+    // its median date, and this date's odds, with an arrow from the median.
     const odds = el("div", { class: "track" });
     const mine = year.odds, middle = year.river_median;
-    if (year.river_q1 !== null && year.river_q3 !== null) {
-      const band = el("span", { class: "band" });
-      const top = chance(Math.max(year.river_q3, FLOOR)), bottom = chance(Math.max(year.river_q1, FLOOR));
-      band.style.cssText = `top: ${top}px; height: ${Math.max(bottom - top, 2)}px; background: ${SHADES.typical};`;
-      odds.append(band);
-    }
-    if (middle !== null) {
-      const line = el("span", { class: "median" });
-      line.style.top = `${chance(Math.max(middle, FLOOR))}px`;
-      odds.append(line);
-    }
-    if (mine === null) odds.append(none());
+    if (!middle) odds.append(none());
     else {
-      const at = chance(Math.max(mine, FLOOR)), up = middle === null || mine >= middle, color = up ? SHADES.up : SHADES.down;
-      if (middle !== null) {
-        const from = chance(Math.max(middle, FLOOR)), tip = up ? at + 7 : at - 7;
+      const band = (from, to, color) => {
+        if (from === null || to === null) return;
+        const top = against(times(to, year)), bottom = against(times(from, year));
+        const node = el("span", { class: "band" });
+        node.style.cssText = `left: 6px; right: 6px; top: ${top}px; height: ${Math.max(bottom - top, 2)}px; background: ${color};`;
+        odds.append(node);
+      };
+      band(year.river_min, year.river_max, SHADES.every);
+      band(year.river_q1, year.river_q3, SHADES.middle);
+      const line = el("span", { class: "median" });
+      line.style.top = `${against(1)}px`;
+      odds.append(line);
+      if (mine === null) odds.append(none());
+      else {
+        const at = against(times(mine, year)), up = mine >= middle, color = up ? SHADES.up : SHADES.down;
+        const from = against(1), tip = up ? at + 7 : at - 7;
         if (Math.abs(tip - from) > 6) {
           odds.append(svg("svg", { class: "arrow", width: 12, height: TRACK, viewBox: `0 0 12 ${TRACK}`, "aria-hidden": "true" },
             svg("line", { x1: 6, x2: 6, y1: from, y2: tip, stroke: color, "stroke-width": 2 }),
             svg("path", { d: up ? `M2 ${tip + 5} L6 ${tip} L10 ${tip + 5}` : `M2 ${tip - 5} L6 ${tip} L10 ${tip - 5}`, fill: "none", stroke: color, "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" })));
         }
+        odds.append(dot(color, at), label(shortPercent(mine), at, up));
       }
-      odds.append(dot(color, at), label(shortPercent(mine), at, up));
     }
     const column = el("div", { class: "year" }, el("strong", {}, String(year.year)),
-      temperature, el("span", { class: "category" }, year.temperature ?? ""),
-      flow, el("span", { class: "category" }, year.flow ?? ""),
-      odds);
-    const typical = middle === null ? "" : `, the river's median date ${exactPercent(middle)}${year.river_q1 === null || year.river_q3 === null ? "" : `, its middle half ${exactPercent(year.river_q1)} to ${exactPercent(year.river_q3)}`}`;
-    const oddsSaid = mine === null ? "no odds" : `odds ${exactPercent(mine)}${typical}`;
+      heading(), temperature, el("span", { class: "category" }, year.temperature ?? ""),
+      heading(), flow, el("span", { class: "category" }, year.flow ?? ""),
+      heading(), odds, el("div", { class: "odds-key" }));
+    const multiple = mine !== null && middle ? ` (${(mine / middle).toFixed(1)}× the river's median date, ${exactPercent(middle)})` : "";
+    const range = middle && year.river_min !== null && year.river_max !== null ? `; its dates ran from ${exactPercent(year.river_min)} to ${exactPercent(year.river_max)}` : "";
+    const oddsSaid = mine === null ? "no odds" : `odds ${exactPercent(mine)}${multiple}${range}`;
     column.setAttribute("aria-label", `${year.year}: ${year.high_f === null ? "no temperature" : `high ${Math.round(year.high_f)}°F${year.low_f === null ? "" : `, low ${Math.round(year.low_f)}°F`}, ${year.temperature}`}; ${year.flow_cfs === null ? "no flow" : `${Math.round(year.flow_cfs)} cfs, ${year.flow}`}; ${oddsSaid}`);
-    column.title = mine === null && middle === null ? "" : `${year.year}: this date ${mine === null ? "—" : exactPercent(mine)}${typical}`;
+    column.title = mine === null ? "" : `${year.year}: this date ${exactPercent(mine)}${multiple}${range}`;
     return column;
   }));
 }
@@ -1853,7 +1982,7 @@ function lotteryTable(group, withApplicant = false, apart = () => []) {
   const url = group[0].lottery_url;
   return el("div", { class: `river-launches${widened ? " widened" : ""}` },
     el("h3", {}, ...swatches, `${names.join(" and ")}${widened ? " (widened)" : ""}`,
-      el("a", { href: url, target: "_blank", rel: "noopener" }, url.replace(/^https:\/\/(www\.)?/, ""))),
+      el("a", { class: "apply", href: url, target: "_blank", rel: "noopener", title: url }, "Apply on Recreation.gov \u2197")),
     el("table", {},
       el("thead", {}, el("tr", {}, ...(withApplicant ? [el("th", {}, "Applicant")] : []), el("th", {}, "Choice"), el("th", {}, "Date"), ...(several ? [el("th", {}, "River")] : []),
         el("th", { class: "number" }, "Odds"), el("th", {}, "Typical flow"), el("th", {}, "Typical temperature"), el("th"))),
@@ -2067,7 +2196,7 @@ function whoCover() {
     button.addEventListener("click", () => { iAm(partyKey, name); close(); show(name); });
     return button;
   });
-  const field = el("input", { type: "text", maxLength: 40, placeholder: "Your name", autocomplete: "off", disabled: isLocked() });
+  const field = el("input", { type: "text", maxLength: 40, placeholder: "Dwight Waters", autocomplete: "off", disabled: isLocked() });
   field.setAttribute("aria-label", "Your name");
   const told = el("div", { class: "said", role: "alert", hidden: true });
   const joining = el("form", {}, field, el("button", { type: "submit", class: "secondary", disabled: isLocked() }, isLocked() ? "Unlock to add a name" : "Add me"));
@@ -2133,7 +2262,7 @@ async function cover(...said) {
   const last = await suggestion();
   const told = el("div", { class: "said", role: "alert", hidden: said.length === 0 }, ...said.map((line) => (typeof line === "string" ? el("p", {}, line) : line)));
   const say = (...lines) => { told.replaceChildren(...lines.map((line) => (typeof line === "string" ? el("p", {}, line) : line))); told.hidden = false; };
-  const name = el("input", { type: "text", maxLength: 40, placeholder: "Your name", autocomplete: "off" });
+  const name = el("input", { type: "text", maxLength: 40, placeholder: "Dwight Waters", autocomplete: "off" });
   name.setAttribute("aria-label", "Your name");
   const begun = el("form", {}, name, el("button", { type: "submit", class: last ? "secondary" : "primary" }, "Start planning"));
   begun.addEventListener("submit", async (event) => {
@@ -2149,13 +2278,13 @@ async function cover(...said) {
     if (!response?.ok) { say("Couldn't start the plan."); return; }
     location.replace(`/${(await response.json()).key}#created`);
   });
-  const teamField = el("input", { type: "text", maxLength: 120, placeholder: "team name or link", autocomplete: "off", spellcheck: false });
+  const teamField = el("input", { type: "text", maxLength: 120, placeholder: "sparkly-purple-cows", autocomplete: "off", spellcheck: false });
   teamField.setAttribute("aria-label", "Team name");
   const joined = el("form", {}, teamField, el("button", { type: "submit", class: "secondary" }, "Open plan"));
   joined.addEventListener("submit", async (event) => {
     event.preventDefault();
     const found = teamName(teamField.value);
-    if (!found) { say("A team name is three words, like salty-orange-otters."); return; }
+    if (!found) { say("A team name is three words, like sparkly-purple-cows."); return; }
     const response = await fetch(`/api/party/${found}`).catch(() => null);
     if (response?.ok) { location.assign(`/${found}`); return; }
     say(response?.status === 404 ? "No team by that name." : "Can't reach the team.");
@@ -2176,7 +2305,8 @@ async function cover(...said) {
     el("p", { class: "rivers" }, rivers.map((river) => river.name).join(" · ")),
     el("p", { class: "why" },
     "max-float picks launch dates with the best historical permit odds, weather, and flows and your availability. Another strong way to boost your odds is to apply for the same launch dates as the people you usually boat with, as a team. "
-    + "You can add tabs to optimize which dates are best for your team of boaters together, or just fill out one set of preferences if you prefer to optimize solo."));
+    + "You can add tabs to optimize which dates are best for your team of boaters together, or just fill out one set of preferences if you prefer to optimize solo."),
+    el("p", { class: "faq-line" }, el("a", { class: "faq-button", href: "/faq", target: "_blank", rel: "noopener" }, "How max-float works: read the FAQ")));
   let open = null;
   if (last) {
     open = el("a", { class: "primary", href: `/${last.key}` }, "Open this team");
@@ -2235,7 +2365,7 @@ async function removeTab(name) {
 function banner(lines) {
   const node = document.getElementById("banner");
   node.hidden = lines.length === 0;
-  node.replaceChildren(...lines.map((line) => el("p", {}, line)));
+  node.replaceChildren(...lines.map((line) => el("p", {}, ...(Array.isArray(line) ? line : [line]))));
 }
 
 function warnings() {
@@ -2247,7 +2377,19 @@ function warnings() {
     if (added.weekday?.length) parts.push(`launch weekday to include ${added.weekday.map((step) => scales.weekdays[step]).join(", ")}`);
     lines.push(`${river}: too few launches matched to fill every choice. Widened ${parts.join(" and ")}.`);
   }
-  for (const river of plan.unavailable) lines.push(`${river}: no launches when ${mode() === "team" ? "everyone's" : "you're"} free.`);
+  for (const river of plan.unavailable) lines.push([`${river}: no launches when ${mode() === "team" ? "everyone's" : "you're"} free. `, faqLink("availability", "How availability works")]);
+  // An applicant whose application lists fewer dates than it can, as they're
+  // free for too few launches, which widening can't fix: on their tab and the
+  // Team tab, for as long as it lasts.
+  const gone = new Set(plan.unavailable);
+  for (const each of plan.short ?? []) {
+    if (gone.has(each.river) || (mode() !== "team" && each.applicant !== tab)) continue;
+    const listed = each.listed === 0 ? "lists no dates" : `lists only ${each.listed} of its ${each.can} dates`;
+    lines.push([
+      `${each.applicant}'s ${each.river} application ${listed}. ${each.applicant} is free for too few ${each.river} launches${each.avoiding_overlap ? " that don't overlap their other trips" : ""} to fill every choice: mark fewer days away, or shorten the trip. `,
+      faqLink("availability", "How availability works"),
+    ]);
+  }
   return lines;
 }
 
@@ -2302,6 +2444,8 @@ function sync() {
   const stale = out.hidden || out.classList.contains("stale");
   document.getElementById("listed").hidden = !isLocked() || out.hidden;
   document.getElementById("busy").hidden = !loading;
+  // Locked-in dates don't change, so they're loading, not being worked out.
+  document.getElementById("busy-words").textContent = isLocked() ? "Loading dates…" : "Updating dates…";
   // Along the bottom while the dates can change: Done on an applicant's tab, and
   // once they're done, or on the Team tab, the lock. It says who the team is
   // waiting for, and locks once everyone is done and the plan is up to date.
@@ -2344,7 +2488,8 @@ function applicantBody() {
     const found = state.rivers[river.name];
     if (found.on) own[river.name] = { flow: found.flow, temperature: found.temperature, weekday: found.weekday, priority: found.priority, slots: found.slots ?? null };
   }
-  return { flow: state.flow, temperature: state.temperature, weekday: state.weekday, priority: state.priority, rivers: own, away: [...state.away].sort() };
+  const order = state.riverOrder === null ? null : state.riverOrder.filter((name) => name in own);
+  return { flow: state.flow, temperature: state.temperature, weekday: state.weekday, priority: state.priority, rivers: own, away: [...state.away].sort(), river_order: order };
 }
 
 const riversBody = () => Object.fromEntries(chosen().map((river) => [river.name, state.rivers[river.name].days]));
@@ -2374,6 +2519,7 @@ function load() {
     state.awayBy = null;
     state.away = new Set(source.away);
   }
+  state.riverOrder = Array.isArray(source?.river_order) ? [...source.river_order] : null;
 }
 
 // Keep what the open tab changed, and save it soon. A team of one's tab keeps
@@ -2644,6 +2790,7 @@ async function finish() {
   if (chosen().length === 0) { noRivers(); return; }
   if (!ratedAll()) { unrated(); return; }
   if (!splitAll()) { unsplit(); return; }
+  if (!orderedAll()) { unordered(); return; }
   const who = tab;
   finishing = true;
   try {
@@ -2651,7 +2798,7 @@ async function finish() {
     const response = await fetch(`${applicantUrl(who)}/done`, { method: "POST" });
     if (response.status === 409) {
       const reason = (await response.json()).detail;
-      if (tab === who) /shared application/.test(reason) ? unsplit() : /river/.test(reason) ? noRivers(reason) : /[Rr]ate/.test(reason) ? unrated() : banner([reason]);
+      if (tab === who) /shared application/.test(reason) ? unsplit() : /in order/.test(reason) ? unordered() : /river/.test(reason) ? noRivers(reason) : /[Rr]ate/.test(reason) ? unrated() : banner([reason]);
       return;
     }
     if (!response.ok) throw new Error(response.status);

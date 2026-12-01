@@ -205,8 +205,9 @@ def history(launch: sg.Launch) -> list[dict[str, object]]:
     """A launch's conditions in each of `config.FLOW_YEARS`: the mean
     flow over the trip in cfs, the mean high and the lowest low over the trip in °F, and
     the categories those were, by name; its odds that year, from replays of that
-    season's draw; and its river's launches' odds that year, their lower quartile,
-    median and upper quartile. None where a year has no reading."""
+    season's draw; and its river's launches' odds that year: the least, the lower
+    quartile, the median, the upper quartile and the most. None where a year has no
+    reading."""
     blank = [float("nan")] * len(config.FLOW_YEARS)
     years = zip(
         config.FLOW_YEARS,
@@ -216,9 +217,11 @@ def history(launch: sg.Launch) -> list[dict[str, object]]:
         launch["high_f_years"],
         launch["low_f_years"],
         launch.get("odds_years") or blank,
+        launch.get("day_odds_min_years") or blank,
         launch.get("day_odds_q1_years") or blank,
         launch.get("day_odds_median_years") or blank,
         launch.get("day_odds_q3_years") or blank,
+        launch.get("day_odds_max_years") or blank,
         strict=False,
     )
     return [
@@ -232,11 +235,26 @@ def history(launch: sg.Launch) -> list[dict[str, object]]:
                 config.TEMPERATURE_CATEGORIES[temperature] if temperature >= 0 else None
             ),
             "odds": reading(odds),
+            "river_min": reading(least),
             "river_q1": reading(q1),
             "river_median": reading(middle),
             "river_q3": reading(q3),
+            "river_max": reading(most),
         }
-        for year, flow, cfs, temperature, high, low, odds, q1, middle, q3 in years
+        for (
+            year,
+            flow,
+            cfs,
+            temperature,
+            high,
+            low,
+            odds,
+            least,
+            q1,
+            middle,
+            q3,
+            most,
+        ) in years
     ]
 
 
@@ -313,16 +331,52 @@ def rows(
     ]
 
 
+def short(
+    party_: sg.Party, applications: Iterable[Application]
+) -> list[dict[str, object]]:
+    """Each applicant's rivers whose applications list fewer launches than they
+    can, with how many they list and could, and whether the applicant avoids
+    overlapping trips. Widening adds categories and weekdays, never days, so an
+    applicant free for too few launches, or left too few by the minimum or by
+    avoiding overlapping trips, is short."""
+    listed = Counter((each.applicant, each.river) for each in applications)
+    avoiding = party_.river_order or {}
+    out = []
+    for river in party_.rivers:
+        names = (
+            party_.applying.get(river, ())
+            if party_.applying is not None
+            else party_.away
+        )
+        rules = config.LOTTERY_RULES.get(river, {})
+        holds = choices(river) * (rules.get("applications_per_person") or 1)
+        caps = (party_.caps or {}).get(river, {})
+        for name in sorted(names):
+            can = caps.get(name, holds)
+            if listed[name, river] < can:
+                out.append(
+                    {
+                        "applicant": name,
+                        "river": river,
+                        "listed": listed[name, river],
+                        "can": can,
+                        "avoiding_overlap": name in avoiding,
+                    }
+                )
+    return out
+
+
 def plan(party_: sg.Party, counts: Counts | None = None) -> dict[str, object]:
     """The launches to apply for and who applies for each, by river with each
     river's best first; the odds of at least one permit with them against the most
-    common launches and launches at random; any rivers widened; and any rivers with
-    no launch the party is free for. `counts` are other parties' locked-in
+    common launches and launches at random; any rivers widened; any rivers with
+    no launch the party is free for; and any applicant's rivers it lists fewer
+    launches on than they can, `short`. `counts` are other parties' locked-in
     applications by launch."""
     every = launches() if not counts else against(launches(), counts)
     found = sg.subgraph(party_, every)
     by_launch = {(launch["river"], launch["date"]): launch for launch in found.launches}
-    applications = solve(found.launches)
+    applications = solve(found.launches, party_.river_order)
     return {
         "launches": sorted(
             rows(applications, by_launch, found.widened),
@@ -334,6 +388,7 @@ def plan(party_: sg.Party, counts: Counts | None = None) -> dict[str, object]:
         "odds": compared(applications, every),
         "widened": found.widened,
         "unavailable": found.unavailable,
+        "short": short(party_, applications),
     }
 
 
@@ -378,6 +433,13 @@ def split(person: party.Applicant) -> bool:
     """Whether an applicant has given every choice of each lottery they share
     between rivers to one of them."""
     return all(placed(person, names) for names in shared(person.rivers))
+
+
+def ordered(person: party.Applicant) -> bool:
+    """Whether an applicant who avoids overlapping trips has put every river they
+    apply for in order. Always, for one who doesn't, or who applies for one."""
+    order = person.river_order
+    return order is None or len(person.rivers) < 2 or set(order) >= set(person.rivers)
 
 
 def caps(stored: party.Party) -> dict[str, dict[str, int]]:
@@ -447,6 +509,11 @@ def for_team(stored: party.Party) -> sg.Party:
         dict(applying),
         stored.seed,
         caps(stored),
+        {
+            name: [river for river in person.river_order if river in person.rivers]
+            for name, person in stored.applicants.items()
+            if person.river_order is not None and len(person.rivers) > 1
+        },
     )
 
 
@@ -507,6 +574,7 @@ def party_view(key: str) -> dict[str, object] | None:
                     for river, own in person.rivers.items()
                 },
                 "away": person.away,
+                "river_order": person.river_order,
                 "rated": rated(person),
                 "done": person.done,
             }
@@ -570,6 +638,11 @@ class NotSplit(Exception):
     application's choices to one of them."""
 
 
+class NotOrdered(Exception):
+    """An applicant avoids overlapping trips without putting each river they apply
+    for in order."""
+
+
 class NotRated(Exception):
     """An applicant hasn't rated every row of their preferences, or no one in a
     party has, so there's nothing to plan with yet."""
@@ -597,8 +670,9 @@ def mark_done(key: str, name: str) -> object | None:
     next change anything, and return when. None for a key that opens nothing. An
     applicant not in the party is a KeyError, one with no rivers chosen is
     `NoRivers`, one who hasn't rated every row is `NotRated`, one who hasn't
-    given each choice of a shared lottery to a river is `NotSplit`, and a party
-    whose dates are locked in is `Locked`."""
+    given each choice of a shared lottery to a river is `NotSplit`, one who avoids
+    overlapping trips without putting their rivers in order is `NotOrdered`, and a
+    party whose dates are locked in is `Locked`."""
     with connected().session() as session:
         stored = party.read(session, key)
         if stored is None:
@@ -613,6 +687,8 @@ def mark_done(key: str, name: str) -> object | None:
             raise NotRated
         if not split(stored.applicants[name]):
             raise NotSplit
+        if not ordered(stored.applicants[name]):
+            raise NotOrdered
         when = party.done(session, key, name)
         if when is None:
             raise Locked
@@ -657,6 +733,7 @@ def frozen(stored: party.Party, counts: Counts) -> dict[str, object]:
         "odds": compared(applications, every),
         "widened": {},
         "unavailable": [],
+        "short": short(for_team(stored), applications),
     }
 
 

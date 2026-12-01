@@ -128,7 +128,8 @@ class Own(BaseModel):
 
 class ApplicantBody(BaseModel):
     """One applicant's settings: their ratings, None for rows not rated yet, any
-    ratings for one river, their days away, and their weekday ratings."""
+    ratings for one river, their days away, their weekday ratings, and, if they
+    avoid overlapping trips, their rivers from the one to keep first."""
 
     flow: FlowRatings
     temperature: TemperatureRatings
@@ -136,6 +137,7 @@ class ApplicantBody(BaseModel):
     rivers: dict[str, Own] = {}
     away: list[datetime.date] = []
     weekday: RatedWeekday = EVERY_WEEKDAY
+    river_order: list[str] | None = None
 
     def stored(self) -> party.Applicant:
         return party.Applicant(
@@ -145,6 +147,7 @@ class ApplicantBody(BaseModel):
             {river: own.stored() for river, own in self.rivers.items()},
             self.away,
             weekday=self.weekday,
+            river_order=self.river_order,
         )
 
 
@@ -186,6 +189,7 @@ class PlanRequest(BaseModel):
 
 UNRATED = "Rate every row of the preferences first."
 UNSPLIT = "Choose which river each of the shared application's choices is for."
+UNORDERED = "Put every river in order, or stop avoiding overlapping trips."
 
 app = FastAPI(title="max-float")
 app.mount("/figures", StaticFiles(directory=UI / "figures"), name="figures")
@@ -342,6 +346,8 @@ def mark_done(key: Key, name: Name) -> dict[str, object]:
         raise HTTPException(409, UNRATED) from None
     except core.NotSplit:
         raise HTTPException(409, UNSPLIT) from None
+    except core.NotOrdered:
+        raise HTTPException(409, UNORDERED) from None
     except core.Locked:
         raise HTTPException(409, "The team's dates are locked in.") from None
     if when is None:

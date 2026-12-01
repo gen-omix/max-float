@@ -41,9 +41,11 @@ erDiagram
     float[] flow_shares
     float overall_odds
     int overall_odds_season
+    float[] day_odds_min_years
     float[] day_odds_q1_years
     float[] day_odds_median_years
     float[] day_odds_q3_years
+    float[] day_odds_max_years
     string source_url
   }
   Agency {
@@ -106,6 +108,7 @@ erDiagram
     int[] weekday
     datetime created
     datetime done
+    string[] river_order
   }
   River }o--|| Lottery : "IN {season_start, season_end}"
   Lottery }o--|| Agency : "RUN_BY"
@@ -123,12 +126,12 @@ erDiagram
 | Node | What its properties mean |
 |---|---|
 | Lottery | One draw, with the rules in `config.LOTTERY_RULES` that apply to all of its rivers. A blank rule is one no source states |
-| River | Its `code`, three letters from `config.RIVER_CODES`, rules that differ by river, its point, and its flow categories: `flow_starts` is where each category after "not running" starts in cfs, and `flow_shares` is each category's share of lottery-season days. `overall_odds` is its overall odds in `overall_odds_season`, and `day_odds_q1_years`, `day_odds_median_years` and `day_odds_q3_years` the lower quartile, median and upper quartile of its lottery launches' odds in each of `config.FLOW_YEARS`, from replays of that season's draw, NaN for a year with none: `load.day_odds` |
+| River | Its `code`, three letters from `config.RIVER_CODES`, rules that differ by river, its point, and its flow categories: `flow_starts` is where each category after "not running" starts in cfs, and `flow_shares` is each category's share of lottery-season days. `overall_odds` is its overall odds in `overall_odds_season`, and `day_odds_min_years`, `day_odds_q1_years`, `day_odds_median_years`, `day_odds_q3_years` and `day_odds_max_years` the least, lower quartile, median, upper quartile and most of its lottery launches' odds in each of `config.FLOW_YEARS`, from replays of that season's draw, NaN for a year with none: `load.day_odds` |
 | Agency, Gauge, WeatherStation | Where a river's lottery and conditions come from. `id` is the USGS site number or NOAA station ID |
 | Day | A date and its weekday |
 | Launch | A river on a date: its expected `applications` and `permits`, its `share`, permits over applications, its `odds`, its mean fill, and their interval, its `fills` in each of `config.LOTTERY_DRAWS` replayed draws, and its conditions by year. `odds_years` are each year's permits over applications times `odds` over `share`. See [Conditions](#conditions). `name` is its river's code and date, which the Neo4j console shows as its caption. `active` is false once it's no longer in the data files |
 | Party | Its `key`, the team name, and its `link`, `config.SITE` and the key, in plain text; its `minimum`, null for one; the `seed` of its noise; when its applications were `locked` in, if they are; when it was `created` and `edited`; and `ip_hash` for its first `config.IP_HASH_DAYS` days |
-| Applicant | A person in a party, with their ratings for each step on each scale and for odds, flow, temperature and launch weekday, -1 for a row not rated yet, and for each weekday, Monday first, null for one saved before weekdays were rated, which reads as every weekday Ideal, as a list can't hold null, when they joined, and when they were `done`, null if they've changed anything since. `party` is the party's `key_hash` |
+| Applicant | A person in a party, with their ratings for each step on each scale and for odds, flow, temperature and launch weekday, -1 for a row not rated yet, and for each weekday, Monday first, null for one saved before weekdays were rated, which reads as every weekday Ideal, as a list can't hold null, when they joined, and when they were `done`, null if they've changed anything since; and, if they avoid overlapping trips, `river_order`, their rivers from the one to keep first, null if they don't. `party` is the party's `key_hash` |
 
 | Relationship | Properties | Means |
 |---|---|---|
@@ -306,11 +309,17 @@ The first solve's flow fits inside the second's capacities, so the second places
 
 ### Widened rivers
 
-A river is widened when it has launches the party is free for, but its rated categories keep fewer than an application can list: its lottery's choices times its applications per person, or, for a lottery it shares, the most choices any applicant gave it, `subgraph.enough`. So no choice goes unused, as an unused choice is odds given away. Each of the launches the party is free for is scored by the steps from its `flow_typical` and `temperature_typical` to the nearest categories rated above No, added together, and one more if its weekday is rated No. Starting from the lowest score, a score at a time, each launch's typical categories, and any between those and the rated ones, and its weekday, are added for that river, each with a third of the share of the river's best rated category, as OK is beside Ideal, until enough launches are kept or none are left to add. A launch in a rated category still matches best, so the plan takes one only where it's worth more than the widened ones. A river short of enough with nothing nearer to add keeps the launches it has, unwidened.
+A river is widened when it has launches the party is free for, but its rated categories keep fewer than an application can list: its lottery's choices times its applications per person, or, for a lottery it shares, the most choices any applicant gave it, `subgraph.enough`. It's also widened when they leave any one of its applicants fewer than that among the launches that applicant is free for, as one free for few launches would otherwise leave choices empty while the river has plenty for everyone else: `subgraph.widened_for_each`. So no choice goes unused, as an unused choice is odds given away. Each of the launches the party is free for is scored by the steps from its `flow_typical` and `temperature_typical` to the nearest categories rated above No, added together, and one more if its weekday is rated No. Starting from the lowest score, a score at a time, each launch's typical categories, and any between those and the rated ones, and its weekday, are added for that river, each with a third of the share of the river's best rated category, as OK is beside Ideal, until enough launches are kept or none are left to add. A launch in a rated category still matches best, so the plan takes one only where it's worth more than the widened ones. A river short of enough with nothing nearer to add keeps the launches it has, unwidened.
 
 This happens before the first solve, so a widened river competes for its share like any other. The added categories and weekdays count in the matches. They aren't stored: `plan` works them out on each call and returns each widened river with the categories and weekdays added, so the page, the API and the MCP tools all report the same warning. Each row of the plan is `widened` when its launch's typical flow or temperature, or its weekday, is among those added, so it's in the plan only because of the widening: `core.added`. A river with no free launches isn't widened, and `plan` returns the reason instead. A river that keeps its launches but gets no applications isn't widened.
 
 With only normal or better flow and mild or warmer temperature rated above No, the Salt has no launches left. Widening adds low flow, which leaves 34.
+
+Widening adds categories and weekdays, never days. An applicant free for fewer launches than their application can list, or left too few by the minimum or by avoiding overlapping trips, still lists fewer than they can. `plan` returns each such applicant and river as `short`, with how many launches the application lists and could, worked out from the applications, so it holds for locked-in dates too: `core.short`.
+
+### Overlapping trips
+
+An applicant can avoid overlapping trips: they rank their rivers, stored as the Applicant's `river_order`, and can't be done until every river they apply for is in it, `core.ordered`. Each launch in the subgraph carries its river's trip length, `trip`. After each lottery is solved, while such an applicant has two launches on different rivers whose trips share a day, the one on the river ranked lower is taken off the launches they can apply for, and its lottery is solved again: `plan.solve`. Each round takes one off, so it ends. Their other applications fill with the best dates left, which are worth less, so it's off unless they turn it on.
 
 ### Minimum
 

@@ -259,8 +259,8 @@ def test_a_rivers_day_odds_are_the_quartiles_of_its_launches_each_year(monkeypat
     }
     found = load.day_odds(past)
     assert math.isnan(found["day_odds_median_years"][0])
-    assert [each[1] for each in found.values()] == [0.07, 0.07, 0.07]
-    assert [each[2] for each in found.values()] == [0.2, 0.3, 0.4]
+    assert [each[1] for each in found.values()] == [0.07] * 5
+    assert [each[2] for each in found.values()] == [0.1, 0.2, 0.3, 0.4, 0.5]
 
 
 def test_tables_give_launches_their_replayed_past_odds_and_rivers_their_day_odds(

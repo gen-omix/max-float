@@ -159,6 +159,23 @@ def test_a_river_with_enough_launches_for_its_choices_is_not_widened():
     assert len(found.launches) == 3
 
 
+def test_an_applicant_free_for_too_few_launches_is_widened_for_though_the_river_isnt():
+    # B is away for the first six days, so free only for the three typically low.
+    good = days(6, choices=2)
+    low = days(9, flow=(2, 2, 2), choices=2)[6:]
+    away = {"A": [], "B": [D + datetime.timedelta(day) for day in range(6)]}
+    found = sg.subgraph(party(away=away), [*good, *low])
+    assert found.widened == {"Salt": {"flow": [2], "temperature": [], "weekday": []}}
+    theirs = [row["date"] for row in found.launches if "B" in row["applicants"]]
+    assert len(theirs) >= 2
+
+
+def test_each_launch_carries_the_trip_length_the_party_set():
+    rivers = {"Salt": sg.Considered(days=5)}
+    assert sg.subgraph(party(rivers), [launch()]).launches[0]["trip"] == 5
+    assert sg.subgraph(party(), [launch()]).launches[0]["trip"] == 3
+
+
 def test_a_river_short_with_nothing_nearer_keeps_what_it_has_unwidened():
     found = sg.subgraph(party(), days(2, choices=4))
     assert (found.widened, found.unavailable) == ({}, [])
