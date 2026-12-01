@@ -66,7 +66,9 @@ The plan still starts the way it did: a min-cost flow picks which dates each per
 
 Over 114 made-up teams on the Middle Fork, these two steps raised the chance of at least one permit by 8% on average. They raised the chance of a permit in conditions the team likes by 16%. For example, a team with a 10% chance before has about an 11% chance after.
 
-![What the new steps gain](src/max_float/ui/figures/planner.png)
+Here's one made-up person's application at each step. Each bar is split by the date the application wins, darker for dates the person likes more. The flow lists June 12 first for its odds, so the application most likely wins a date the person likes less. Reordering puts June 26 first: the chance of a permit stays at 1.8%, but more of it is on liked dates. The swap replaces June 11, which runs out at about the same point in the line as June 12, with June 4, which lasts longer: 2.2%.
+
+![One application's four choices, at each step](src/max_float/ui/figures/polish.png)
 
 A full rewrite of the planner, tried over seven rivers, gained about the same. It took about five times as long, up to 8 seconds for a team of six, so the flow stays. One swap pass gets nearly everything more passes would, in a third of the time: `config.PLAN_SWEEPS`.
 
