@@ -616,7 +616,7 @@
 <dialog class="guide" id="guide" aria-labelledby="guide-title"></dialog>
 <dialog class="guide split-choices" id="split" aria-labelledby="split-title"></dialog>
 <div class="cover" id="cover" role="dialog" aria-modal="true" aria-labelledby="cover-title" hidden></div>
-<div class="busy" id="busy" role="status" hidden><span class="spinner"></span>Updating dates…</div>
+<div class="busy" id="busy" role="status" hidden><span class="spinner"></span><span id="busy-words">Updating dates…</span></div>
 <script>
 // The settings on screen: the party's before it has a name, then the tab's.
 const state = { flow: [], temperature: [], weekday: [], priority: null, rivers: {}, away: new Set(), awayBy: null, minimum: null, riverOrder: null };
@@ -2444,6 +2444,8 @@ function sync() {
   const stale = out.hidden || out.classList.contains("stale");
   document.getElementById("listed").hidden = !isLocked() || out.hidden;
   document.getElementById("busy").hidden = !loading;
+  // Locked-in dates don't change, so they're loading, not being worked out.
+  document.getElementById("busy-words").textContent = isLocked() ? "Loading dates…" : "Updating dates…";
   // Along the bottom while the dates can change: Done on an applicant's tab, and
   // once they're done, or on the Team tab, the lock. It says who the team is
   // waiting for, and locks once everyone is done and the plan is up to date.
