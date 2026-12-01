@@ -1,6 +1,6 @@
 # ui
 
-The page: one screen of plain HTML, CSS and JavaScript, with no build step. The service serves it at `/` and at `/{key}`. Words on the page are the words in [AGENTS.md](../../../AGENTS.md). What the page reads and writes is in [graph/README.md](../graph/README.md).
+The page: one screen of plain HTML, CSS and JavaScript, with no build step. The service serves it at `/` and at `/{key}`. [faq.html](faq.html), the questions people ask, is served at `/faq`, opened in a new tab by **FAQ** beside **Change team**. Each answer is a section that opens, and a link to one, such as `/faq#how-many`, opens it. Its figures are in [figures/](figures/), served at `/figures/`, made by [faq.ipynb](../../../notebooks/faq.ipynb) and [lottery_replay.ipynb](../../../notebooks/lottery_replay.ipynb). Words on the page are the words in [AGENTS.md](../../../AGENTS.md). What the page reads and writes is in [graph/README.md](../graph/README.md).
 
 ## v0.8
 

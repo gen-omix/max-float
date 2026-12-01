@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -17,7 +18,9 @@ from max_float import config, core
 from max_float.graph import party
 from max_float.graph import subgraph as sg
 
-PAGE = Path(__file__).parent / "ui" / "index.html"
+UI = Path(__file__).parent / "ui"
+PAGE = UI / "index.html"
+FAQ = UI / "faq.html"
 
 
 Rating = Annotated[int, Field(ge=0, le=len(config.RATINGS) - 1)]
@@ -185,6 +188,7 @@ UNRATED = "Rate every row of the preferences first."
 UNSPLIT = "Choose which river each of the shared application's choices is for."
 
 app = FastAPI(title="max-float")
+app.mount("/figures", StaticFiles(directory=UI / "figures"), name="figures")
 
 
 def valid_key(key: str) -> str:
@@ -214,6 +218,12 @@ def existing(ok: bool) -> dict[str, object]:
 def page() -> str:
     """The page."""
     return PAGE.read_text()
+
+
+@app.get("/faq", response_class=HTMLResponse)
+def faq() -> str:
+    """The questions people ask about max-float, answered."""
+    return FAQ.read_text()
 
 
 @app.get("/api/rivers")

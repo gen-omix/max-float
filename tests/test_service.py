@@ -1,4 +1,5 @@
 import datetime
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -76,6 +77,20 @@ def test_page_is_served_at_the_root(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "<h1>max-float</h1>" in response.text
+
+
+def test_the_faq_is_served_with_its_figures(client):
+    response = client.get("/faq")
+    assert response.status_code == 200
+    assert "<h1>Frequently asked questions</h1>" in response.text
+    for figure in re.findall(r'src="(/figures/[^"]+)"', response.text):
+        found = client.get(figure)
+        assert found.status_code == 200, figure
+        assert found.headers["content-type"] == "image/png"
+
+
+def test_the_page_links_to_the_faq(client):
+    assert 'href="/faq"' in client.get("/").text
 
 
 def test_rivers_gives_the_scales_and_their_ratings(client):
