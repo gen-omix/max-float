@@ -313,3 +313,40 @@ def test_a_plans_worth_is_the_chance_at_least_one_application_wins():
     one = plan.drawn([launch("Salt", 0, 0.2)], lambda _: ODDS, {})
     assert plan.plan_worth([one, one]) == pytest.approx(1 - 0.8**2)
     assert plan.plan_worth([]) == 0.0
+
+
+def overlapping():
+    return [
+        launch("Salt", 0, 0.3, choices=1) | {"trip": 4},
+        launch("Selway", 2, 0.3, choices=1) | {"trip": 4},
+        launch("Selway", 9, 0.1, choices=1) | {"trip": 4},
+    ]
+
+
+def test_applicants_may_apply_for_overlapping_trips_unless_they_avoid_them():
+    assert days(plan.solve(overlapping())) == [0, 2]
+
+
+def test_an_applicant_avoiding_overlap_keeps_the_river_first_in_their_order():
+    salt_first = plan.solve(overlapping(), {"A": ["Salt", "Selway"]})
+    assert days(salt_first) == [0, 9]
+    selway_first = plan.solve(
+        [launch("Salt", 4, 0.1, choices=1) | {"trip": 4}, *overlapping()],
+        {"A": ["Selway", "Salt"]},
+    )
+    # Both of the Salt's trips overlap the Selway's best, so it gets none.
+    assert [(each.river, each.date) for each in selway_first] == [
+        ("Selway", D + datetime.timedelta(2))
+    ]
+
+
+def test_avoiding_overlap_leaves_the_subgraph_as_it_was():
+    found = overlapping()
+    plan.solve(found, {"A": ["Salt", "Selway"]})
+    assert all(each["applicants"] == ["A"] for each in found)
+
+
+def test_trips_overlap_when_they_share_a_day():
+    first = launch("Salt", 0, 0.1) | {"trip": 3}
+    assert plan.overlaps(first, launch("Selway", 2, 0.1) | {"trip": 3})
+    assert not plan.overlaps(first, launch("Selway", 3, 0.1) | {"trip": 3})

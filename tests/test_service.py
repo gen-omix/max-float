@@ -472,6 +472,17 @@ def test_done_before_splitting_a_shared_lottery_is_a_conflict(
     )
 
 
+def test_done_before_ordering_rivers_to_avoid_overlap_is_a_conflict(
+    client, parties, monkeypatch
+):
+    def unordered(*_):
+        raise core.NotOrdered
+
+    monkeypatch.setattr(core, "mark_done", unordered)
+    refused = client.post(f"/api/party/{KEY}/applicants/Gen/done")
+    assert refused.status_code == 409 and "in order" in refused.json()["detail"]
+
+
 def test_an_applicant_saves_which_shared_choices_each_river_gets(client, parties):
     own = {"Yampa": {"slots": [2, 0]}, "Green - Gates of Lodore": {"slots": [1, 3]}}
     saved = client.put(f"/api/party/{KEY}/applicants/Gen", json=person(rivers=own))

@@ -619,8 +619,8 @@
 <div class="busy" id="busy" role="status" hidden><span class="spinner"></span>Updating dates…</div>
 <script>
 // The settings on screen: the party's before it has a name, then the tab's.
-const state = { flow: [], temperature: [], weekday: [], priority: null, rivers: {}, away: new Set(), awayBy: null, minimum: null };
-const empty = { launches: [], odds: [], widened: {}, unavailable: [] };
+const state = { flow: [], temperature: [], weekday: [], priority: null, rivers: {}, away: new Set(), awayBy: null, minimum: null, riverOrder: null };
+const empty = { launches: [], odds: [], widened: {}, unavailable: [], short: [] };
 let scales = {}, rivers = [], latest = 0, plan = empty;
 // The party, once there is one, as the API gives it, and the tab that's open:
 // "team" or an applicant's name.
@@ -1082,6 +1082,58 @@ function unsplit() {
   const groups = sharedGroups();
   document.querySelectorAll("#preferences .split").forEach((fieldset, index) => fieldset.classList.toggle("missing", !placedAll(groups[index])));
   (document.querySelector("#preferences .split.missing") ?? root)?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// An applicant applying for more than one river can avoid overlapping trips. It's
+// off unless they turn it on, and then they rank their rivers, tapping them most
+// important first: where two of their trips would overlap, the plan keeps the one
+// on the higher river. Done needs every river ranked.
+const orderedAll = () => state.riverOrder === null || mode() !== "applicant" || chosen().length < 2
+  || chosen().every((river) => state.riverOrder.includes(river.name));
+function overlapControl() {
+  const root = el("fieldset", { class: "overlap" });
+  const toggle = el("input", { type: "checkbox" });
+  const need = el("p", { class: "need" });
+  const options = el("div", { class: "options" });
+  const again = el("button", { type: "button", class: "secondary" }, "Start over");
+  const ranking = el("div", { class: "ranking" }, need, options, again);
+  root.append(
+    el("label", { class: "toggle" }, toggle, "Avoid overlapping trips"),
+    el("p", { class: "why" }, "Most people should leave this off. Winning permits for two trips that overlap is unlikely, and if it happens, you can turn one down. Avoiding overlap gives up some of your best dates, which lowers your odds. ", faqLink("overlap", "More in the FAQ")),
+    ranking);
+  toggle.addEventListener("change", () => { state.riverOrder = toggle.checked ? [] : null; root.classList.remove("missing"); edited(); });
+  again.addEventListener("click", () => { state.riverOrder = []; edited(); });
+  syncs.push(() => {
+    const on = chosen();
+    root.hidden = mode() !== "applicant" || on.length < 2;
+    if (root.hidden) return;
+    const editable = prefsEditable();
+    toggle.checked = state.riverOrder !== null;
+    toggle.disabled = !editable;
+    ranking.hidden = state.riverOrder === null;
+    if (ranking.hidden) { root.classList.remove("missing"); return; }
+    const order = state.riverOrder.filter((name) => on.some((river) => river.name === name));
+    need.replaceChildren(order.length === on.length
+      ? `If two of ${tab}'s trips would overlap, max-float keeps the one on the river ranked higher.`
+      : `Tap ${tab}'s rivers in order, the one to keep first if two trips would overlap.`);
+    if (order.length === on.length) root.classList.remove("missing");
+    options.replaceChildren(...on.map((river) => {
+      const place = order.indexOf(river.name);
+      const button = el("button", { type: "button", class: `rank${place >= 0 ? " ranked" : ""}`, disabled: !editable || place >= 0 },
+        el("span", { class: "number" }, place >= 0 ? String(place + 1) : ""), river.name);
+      button.style.setProperty("--river", colorOf(river.name));
+      button.addEventListener("click", () => { state.riverOrder = [...order, river.name]; edited(); });
+      return button;
+    }));
+    again.disabled = !editable || order.length === 0;
+  });
+  return root;
+}
+// Done while avoiding overlap with a river unranked: mark it, and go there.
+function unordered() {
+  const root = document.querySelector("#preferences .overlap");
+  root?.classList.add("missing");
+  root?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 function hasOwn(river) {
@@ -2313,7 +2365,7 @@ async function removeTab(name) {
 function banner(lines) {
   const node = document.getElementById("banner");
   node.hidden = lines.length === 0;
-  node.replaceChildren(...lines.map((line) => el("p", {}, line)));
+  node.replaceChildren(...lines.map((line) => el("p", {}, ...(Array.isArray(line) ? line : [line]))));
 }
 
 function warnings() {
@@ -2325,7 +2377,19 @@ function warnings() {
     if (added.weekday?.length) parts.push(`launch weekday to include ${added.weekday.map((step) => scales.weekdays[step]).join(", ")}`);
     lines.push(`${river}: too few launches matched to fill every choice. Widened ${parts.join(" and ")}.`);
   }
-  for (const river of plan.unavailable) lines.push(`${river}: no launches when ${mode() === "team" ? "everyone's" : "you're"} free.`);
+  for (const river of plan.unavailable) lines.push([`${river}: no launches when ${mode() === "team" ? "everyone's" : "you're"} free. `, faqLink("availability", "How availability works")]);
+  // An applicant whose application lists fewer dates than it can, as they're
+  // free for too few launches, which widening can't fix: on their tab and the
+  // Team tab, for as long as it lasts.
+  const gone = new Set(plan.unavailable);
+  for (const each of plan.short ?? []) {
+    if (gone.has(each.river) || (mode() !== "team" && each.applicant !== tab)) continue;
+    const listed = each.listed === 0 ? "lists no dates" : `lists only ${each.listed} of its ${each.can} dates`;
+    lines.push([
+      `${each.applicant}'s ${each.river} application ${listed}. ${each.applicant} is free for too few ${each.river} launches${each.avoiding_overlap ? " that don't overlap their other trips" : ""} to fill every choice: mark fewer days away, or shorten the trip. `,
+      faqLink("availability", "How availability works"),
+    ]);
+  }
   return lines;
 }
 
@@ -2422,7 +2486,8 @@ function applicantBody() {
     const found = state.rivers[river.name];
     if (found.on) own[river.name] = { flow: found.flow, temperature: found.temperature, weekday: found.weekday, priority: found.priority, slots: found.slots ?? null };
   }
-  return { flow: state.flow, temperature: state.temperature, weekday: state.weekday, priority: state.priority, rivers: own, away: [...state.away].sort() };
+  const order = state.riverOrder === null ? null : state.riverOrder.filter((name) => name in own);
+  return { flow: state.flow, temperature: state.temperature, weekday: state.weekday, priority: state.priority, rivers: own, away: [...state.away].sort(), river_order: order };
 }
 
 const riversBody = () => Object.fromEntries(chosen().map((river) => [river.name, state.rivers[river.name].days]));
@@ -2452,6 +2517,7 @@ function load() {
     state.awayBy = null;
     state.away = new Set(source.away);
   }
+  state.riverOrder = Array.isArray(source?.river_order) ? [...source.river_order] : null;
 }
 
 // Keep what the open tab changed, and save it soon. A team of one's tab keeps
@@ -2722,6 +2788,7 @@ async function finish() {
   if (chosen().length === 0) { noRivers(); return; }
   if (!ratedAll()) { unrated(); return; }
   if (!splitAll()) { unsplit(); return; }
+  if (!orderedAll()) { unordered(); return; }
   const who = tab;
   finishing = true;
   try {
@@ -2729,7 +2796,7 @@ async function finish() {
     const response = await fetch(`${applicantUrl(who)}/done`, { method: "POST" });
     if (response.status === 409) {
       const reason = (await response.json()).detail;
-      if (tab === who) /shared application/.test(reason) ? unsplit() : /river/.test(reason) ? noRivers(reason) : /[Rr]ate/.test(reason) ? unrated() : banner([reason]);
+      if (tab === who) /shared application/.test(reason) ? unsplit() : /in order/.test(reason) ? unordered() : /river/.test(reason) ? noRivers(reason) : /[Rr]ate/.test(reason) ? unrated() : banner([reason]);
       return;
     }
     if (!response.ok) throw new Error(response.status);

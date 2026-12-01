@@ -34,7 +34,7 @@ same river that adds most to the plan, if any adds more. Nothing here is stored.
 
 import datetime
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from math import log
 from typing import NamedTuple
 
@@ -410,18 +410,68 @@ def lottery_plan(launches: list[sg.Launch]) -> list[Application]:
     return polishing.applications()
 
 
-def solve(launches: list[sg.Launch]) -> list[Application]:
+def overlaps(first: sg.Launch, second: sg.Launch) -> bool:
+    """Whether two launches' trips share a day, each as long as the party set for
+    its river."""
+
+    def ends(launch: sg.Launch) -> datetime.date:
+        days = launch.get("trip") or launch.get("trip_days") or 1
+        return launch["date"] + datetime.timedelta(days)
+
+    return first["date"] < ends(second) and second["date"] < ends(first)
+
+
+def clash(
+    plans: Mapping[object, list[Application]],
+    by_launch: Mapping[tuple[str, object], sg.Launch],
+    river_order: Mapping[str, Sequence[str]],
+) -> tuple[str, sg.Launch] | None:
+    """The first applicant who avoids overlapping trips with two launches on
+    different rivers whose trips overlap, and the one on the river later in their
+    order, or the later date where neither is in it. None if there's none."""
+    for name, order in sorted(river_order.items()):
+        rank = {river: index for index, river in enumerate(order)}
+        theirs = sorted(
+            (
+                by_launch[each.river, each.date]
+                for found in plans.values()
+                for each in found
+                if each.applicant == name
+            ),
+            key=lambda launch: (rank.get(launch["river"], len(rank)), launch["date"]),
+        )
+        for index, first in enumerate(theirs):
+            for later in theirs[index + 1 :]:
+                if later["river"] != first["river"] and overlaps(first, later):
+                    return name, later
+    return None
+
+
+def solve(
+    launches: list[sg.Launch],
+    river_order: Mapping[str, Sequence[str]] | None = None,
+) -> list[Application]:
     """The plan over a party's subgraph: each applicant's launches in each lottery,
     numbered in the order to list them. Nothing joins one lottery's network to
-    another's, so each is solved on its own."""
+    another's, so each is solved on its own. Then, while an applicant in
+    `river_order` has two launches on different rivers whose trips overlap, the
+    one on the river later in their order is taken off what they can apply for,
+    and its lottery is solved again. Each round takes one off, so it ends."""
+    if river_order:
+        launches = [
+            dict(launch, applicants=list(launch["applicants"])) for launch in launches
+        ]
     by_lottery: dict[object, list[sg.Launch]] = defaultdict(list)
     for launch in launches:
         by_lottery[launch["lottery"]].append(launch)
-    out = [
-        application
-        for found in by_lottery.values()
-        for application in lottery_plan(found)
-    ]
+    plans = {lottery: lottery_plan(found) for lottery, found in by_lottery.items()}
+    if river_order:
+        by_launch = {(launch["river"], launch["date"]): launch for launch in launches}
+        while found := clash(plans, by_launch, river_order):
+            name, launch = found
+            launch["applicants"].remove(name)
+            plans[launch["lottery"]] = lottery_plan(by_lottery[launch["lottery"]])
+    out = [application for found in plans.values() for application in found]
     return sorted(
         out,
         key=lambda application: (

@@ -108,6 +108,7 @@ erDiagram
     int[] weekday
     datetime created
     datetime done
+    string[] river_order
   }
   River }o--|| Lottery : "IN {season_start, season_end}"
   Lottery }o--|| Agency : "RUN_BY"
@@ -308,11 +309,17 @@ The first solve's flow fits inside the second's capacities, so the second places
 
 ### Widened rivers
 
-A river is widened when it has launches the party is free for, but its rated categories keep fewer than an application can list: its lottery's choices times its applications per person, or, for a lottery it shares, the most choices any applicant gave it, `subgraph.enough`. So no choice goes unused, as an unused choice is odds given away. Each of the launches the party is free for is scored by the steps from its `flow_typical` and `temperature_typical` to the nearest categories rated above No, added together, and one more if its weekday is rated No. Starting from the lowest score, a score at a time, each launch's typical categories, and any between those and the rated ones, and its weekday, are added for that river, each with a third of the share of the river's best rated category, as OK is beside Ideal, until enough launches are kept or none are left to add. A launch in a rated category still matches best, so the plan takes one only where it's worth more than the widened ones. A river short of enough with nothing nearer to add keeps the launches it has, unwidened.
+A river is widened when it has launches the party is free for, but its rated categories keep fewer than an application can list: its lottery's choices times its applications per person, or, for a lottery it shares, the most choices any applicant gave it, `subgraph.enough`. It's also widened when they leave any one of its applicants fewer than that among the launches that applicant is free for, as one free for few launches would otherwise leave choices empty while the river has plenty for everyone else: `subgraph.widened_for_each`. So no choice goes unused, as an unused choice is odds given away. Each of the launches the party is free for is scored by the steps from its `flow_typical` and `temperature_typical` to the nearest categories rated above No, added together, and one more if its weekday is rated No. Starting from the lowest score, a score at a time, each launch's typical categories, and any between those and the rated ones, and its weekday, are added for that river, each with a third of the share of the river's best rated category, as OK is beside Ideal, until enough launches are kept or none are left to add. A launch in a rated category still matches best, so the plan takes one only where it's worth more than the widened ones. A river short of enough with nothing nearer to add keeps the launches it has, unwidened.
 
 This happens before the first solve, so a widened river competes for its share like any other. The added categories and weekdays count in the matches. They aren't stored: `plan` works them out on each call and returns each widened river with the categories and weekdays added, so the page, the API and the MCP tools all report the same warning. Each row of the plan is `widened` when its launch's typical flow or temperature, or its weekday, is among those added, so it's in the plan only because of the widening: `core.added`. A river with no free launches isn't widened, and `plan` returns the reason instead. A river that keeps its launches but gets no applications isn't widened.
 
 With only normal or better flow and mild or warmer temperature rated above No, the Salt has no launches left. Widening adds low flow, which leaves 34.
+
+Widening adds categories and weekdays, never days. An applicant free for fewer launches than their application can list, or left too few by the minimum or by avoiding overlapping trips, still lists fewer than they can. `plan` returns each such applicant and river as `short`, with how many launches the application lists and could, worked out from the applications, so it holds for locked-in dates too: `core.short`.
+
+### Overlapping trips
+
+An applicant can avoid overlapping trips: they rank their rivers, stored as the Applicant's `river_order`, and can't be done until every river they apply for is in it, `core.ordered`. Each launch in the subgraph carries its river's trip length, `trip`. After each lottery is solved, while such an applicant has two launches on different rivers whose trips share a day, the one on the river ranked lower is taken off the launches they can apply for, and its lottery is solved again: `plan.solve`. Each round takes one off, so it ends. Their other applications fill with the best dates left, which are worth less, so it's off unless they turn it on.
 
 ### Minimum
 

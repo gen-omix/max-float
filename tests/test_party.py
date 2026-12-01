@@ -277,6 +277,10 @@ def test_save_applicant_writes_their_ratings_rivers_and_days():
     saved = session.params(party.SAVE_APPLICANT)
     assert saved["name"] == "Gen"
     assert saved["flow"] == [0, 0, 2, 3, 3, 2, 0]
+    assert saved["river_order"] is None
+    ordered = Session()
+    party.save_applicant(ordered, KEY, "Gen", gen._replace(river_order=("Salt",)))
+    assert ordered.params(party.SAVE_APPLICANT)["river_order"] == ["Salt"]
     assert session.params(party.SAVE_PREFERS)["rivers"] == [
         {
             "river": "Salt",
@@ -447,13 +451,20 @@ def test_an_applicant_saved_before_weekdays_has_every_weekday_ideal():
             ],
             party.READ_APPLICANTS: [
                 person,
-                person | {"name": "Sam", "weekday": [0, 0, 0, 0, 3, 3, 3]},
+                person
+                | {
+                    "name": "Sam",
+                    "weekday": [0, 0, 0, 0, 3, 3, 3],
+                    "river_order": ["Salt", "Selway"],
+                },
             ],
         }
     )
     found = party.read(session, KEY)
     assert list(found.applicants["Gen"].weekday) == [3] * 7
     assert found.applicants["Sam"].weekday == [0, 0, 0, 0, 3, 3, 3]
+    assert found.applicants["Gen"].river_order is None
+    assert found.applicants["Sam"].river_order == ["Salt", "Selway"]
 
 
 def test_an_address_is_hashed_unless_it_already_is():

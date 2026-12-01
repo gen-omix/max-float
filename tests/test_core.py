@@ -674,3 +674,53 @@ def test_mark_done_needs_each_shared_choice_given_to_a_river(graph, monkeypatch)
     monkeypatch.setattr(party, "read", lambda s, key: stored(applicants=people))
     with pytest.raises(core.NotSplit):
         core.mark_done("good-key-for-tests", "Gen")
+
+
+def test_mark_done_needs_every_river_in_order_when_avoiding_overlap(graph, monkeypatch):
+    when = datetime.datetime(2026, 11, 14, tzinfo=datetime.UTC)
+    monkeypatch.setattr(party, "done", lambda s, key, name: when)
+    two = {"Salt": party.Own(), "Selway": party.Own()}
+    people = {"Gen": applicant(rivers=two, river_order=["Salt"])}
+    monkeypatch.setattr(party, "read", lambda s, key: stored(applicants=people))
+    with pytest.raises(core.NotOrdered):
+        core.mark_done("good-key-for-tests", "Gen")
+    ranked = {"Gen": applicant(rivers=two, river_order=["Selway", "Salt"])}
+    monkeypatch.setattr(party, "read", lambda s, key: stored(applicants=ranked))
+    assert core.mark_done("good-key-for-tests", "Gen") == when
+
+
+def test_overlap_is_avoided_only_for_applicants_with_two_rivers_in_order():
+    two = {"Salt": party.Own(), "Selway": party.Own()}
+    people = {
+        "Gen": applicant(rivers=two, river_order=["Selway", "Salt", "Yampa"]),
+        "Sam": applicant(river_order=["Salt"]),
+        "Kit": applicant(rivers=two),
+    }
+    assert core.for_team(stored(applicants=people)).river_order == {
+        "Gen": ["Selway", "Salt"]
+    }
+
+
+def test_an_application_listing_fewer_launches_than_it_can_is_short():
+    team = sg.Party(
+        sg.Preferences({3: 1}, {2: 1}),
+        {"Middle Fork Salmon": sg.Considered()},
+        1,
+        {"A": [], "B": []},
+        {"Middle Fork Salmon": ["A", "B"]},
+        river_order={"B": ["Middle Fork Salmon"]},
+    )
+    found = [
+        Application(name, "Middle Fork Salmon", D + datetime.timedelta(day), day + 1)
+        for name, count in (("A", 4), ("B", 2))
+        for day in range(count)
+    ]
+    assert core.short(team, found) == [
+        {
+            "applicant": "B",
+            "river": "Middle Fork Salmon",
+            "listed": 2,
+            "can": 4,
+            "avoiding_overlap": True,
+        }
+    ]
