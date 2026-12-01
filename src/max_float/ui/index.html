@@ -488,35 +488,33 @@
   .river-launches tr.launch[aria-expanded="true"] .more::after { content: "\25BE"; }
   .river-launches tr.launch:hover .more, .river-launches tr.launch:focus-visible .more { border-color: var(--accent); }
   /* A launch's past years, one column each, like a forecast: the trip's low to
-     high and its mean flow on bands for their categories, and its odds on the
-     middle half of its river's dates. */
+     high and its mean flow on bands for their categories, named on the left, and
+     its odds against its river's median date. */
   .years { display: flex; gap: 0; overflow-x: auto; padding: 6px 0 4px; font-variant-numeric: tabular-nums; }
   .years .year { flex: 1 0 58px; display: flex; flex-direction: column; align-items: center; font-size: 12px; }
-  .years .captions { flex: 0 0 150px; align-items: stretch; position: sticky; left: 0; background: var(--surface); padding-right: 8px; color: var(--muted); z-index: 2; }
+  .years .captions { flex: 0 0 120px; align-items: stretch; position: sticky; left: 0; background: var(--surface); padding-right: 8px; color: var(--muted); z-index: 2; }
   .years strong { font-size: 13px; height: 20px; }
+  .years .track-title { height: 18px; width: 100%; font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: visible; }
   .years .track { position: relative; width: 100%; height: 100px; }
   .years .band { position: absolute; left: 0; right: 0; }
-  .years .median { position: absolute; left: 6px; right: 6px; height: 2px; margin-top: -1px; background: #6e6c66; }
+  .years .median { position: absolute; left: 2px; right: 2px; height: 2px; margin-top: -1px; background: #6e6c66; }
   .years .arrow { position: absolute; left: 50%; top: 0; margin-left: -6px; }
   .years .dot { position: absolute; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; }
   .years .bar { position: absolute; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; }
+  .years .flow-bar { position: absolute; left: 50%; width: 18px; margin-left: -9px; border-radius: 4px 4px 0 0; min-height: 2px; }
   .years .value { position: absolute; left: 0; right: 0; text-align: center; line-height: 14px; color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
   .years .value.none { top: 50%; margin-top: -7px; color: var(--muted); }
   .years .category { height: 28px; color: var(--muted); text-align: center; line-height: 14px; margin: 4px 0 6px; }
-  .years .captions .name { position: absolute; left: 0; right: 40px; top: 50%; transform: translateY(-50%); line-height: 15px; }
-  .years .captions .tick { position: absolute; right: 0; width: 38px; text-align: right; font-size: 10px; line-height: 12px; margin-top: -6px; }
-  .years .captions .odds-key { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
-  .years .captions .odds-key .name { position: static; transform: none; }
-  .years .key-item { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; line-height: 13px; }
+  .years .level { position: absolute; right: 0; transform: translateY(-50%); font-size: 11px; line-height: 13px; color: var(--ink); white-space: nowrap; padding-right: 6px; border-right: 4px solid transparent; }
+  .years .level.tick { border-right: 0; padding-right: 0; color: var(--muted); }
+  .years .odds-key { display: flex; flex-direction: column; gap: 3px; min-height: 48px; padding-top: 6px; width: 100%; }
+  .years .key-item { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; line-height: 13px; white-space: nowrap; }
   .years .swatch { flex: none; }
-  .years .swatch.round { width: 9px; height: 9px; border-radius: 50%; }
   .years .swatch.block { width: 12px; height: 10px; border-radius: 2px; }
   .years .swatch.line { width: 12px; height: 2px; }
   @media (max-width: 600px) {
-    .years .captions { flex-basis: 112px; }
-    .years .captions .name { right: 34px; font-size: 11px; }
-    .years .captions .tick { width: 32px; }
-    .years .key-item { font-size: 10px; gap: 4px; }
+    .years .captions { flex-basis: 104px; }
+    .years .level, .years .key-item { font-size: 10px; }
   }
   .river-launches .count { font-weight: 400; color: var(--muted); margin-left: 6px; }
   table { border-collapse: collapse; width: 100%; margin-top: 6px; }
@@ -1691,9 +1689,11 @@ function together(launches) {
 const shownOdds = (launch) => (mode() === "team" ? launch.party_odds : launch.odds);
 
 // A launch's past years, like a forecast: a column for each year. The trip's
-// high and low and its mean flow sit on bands for their river's categories, with
-// the values and the categories they were. The date's odds that year sit on the
-// middle half of its river's dates that year, with an arrow from the median date.
+// high and low sit on bands for the temperature categories, and its mean flow is
+// a bar on bands for its river's flow categories, each band named on the left,
+// with the values and the categories they were. The date's odds each year are
+// against its river's median date that year, on a scale from the most any date
+// lost against it to the most any gained.
 const shown = new Set();
 const cfs = (value) => (value >= 10000 ? `${(value / 1000).toFixed(0)}k` : value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(Math.round(value)));
 // Odds as the page shows them in a launch's past years, to a tenth of a percent
@@ -1701,14 +1701,18 @@ const cfs = (value) => (value >= 10000 ? `${(value / 1000).toFixed(0)}k` : value
 const shortPercent = (odds) => (odds * 100 < 0.05 ? "<0.1%" : `${odds * 100 >= 10 ? Math.round(odds * 100) : (odds * 100).toFixed(1)}%`);
 // Odds to a hundredth of a percent, for hovering.
 const exactPercent = (odds) => `${(odds * 100).toFixed(2)}%`;
-const SHADES = { high: "#d6453d", low: "#2a78d6", between: "#8a8a84", mark: "#1f1f1f", up: "#1baf7a", down: "#d6453d", typical: "#dcd9d0", median: "#6e6c66" };
+const SHADES = { high: "#d6453d", low: "#2a78d6", between: "#8a8a84", flow: "rgba(31, 31, 31, 0.72)", up: "#1baf7a", down: "#d6453d", every: "#ebe9e2", middle: "#d3d0c6", median: "#6e6c66" };
 // A band for each category, from "not running" to "extra spicy high", and from
 // "cold" to "extra hot".
 const FLOW_BANDS = ["#e4e4e4", "#f9d6b4", "#eaf2fb", "#d3e4f7", "#adcbef", "#86acdd", "#f4cdc6"];
 const HEAT_BANDS = ["#d5e3f5", "#e5edf7", "#f3f1e8", "#fbe7cc", "#f8cfb2", "#f0ad9f"];
 // Each track is this tall, with room above and below its marks for a label.
 const TRACK = 100, PAD = 20;
-const FLOOR = 0.0005;
+// Odds against the median date, as a multiple, are never shown under this.
+const LEAST_TIMES = 0.1;
+// The multiples marked on the odds scale, the median first, then outward, each
+// shown where it leaves room to read the ones before it.
+const TIMES = [[1, "×1"], [2, "×2"], [1 / 2, "×½"], [4, "×4"], [1 / 4, "×¼"], [8, "×8"], [1 / 8, "×⅛"], [16, "×16"]];
 
 function scaleOf(low, high, log) {
   const at = log ? Math.log : (value) => value;
@@ -1716,32 +1720,35 @@ function scaleOf(low, high, log) {
   return (value) => PAD + (1 - (at(value) - from) / Math.max(to - from, 1e-9)) * (TRACK - 2 * PAD);
 }
 
-// Bands across a track for the categories that start at `starts`, between
-// `low` and `high`, the lowest and highest in view running to the track's edges.
-function bands(track, starts, colors, low, high, y) {
+// Each category's band between `low` and `high`, as its top and bottom on the
+// track, the lowest and highest in view running to the track's edges.
+function spans(starts, low, high, y) {
   const edges = [low, ...starts, high];
-  colors.forEach((color, index) => {
+  return edges.slice(0, -1).map((_, index) => {
     const from = Math.max(edges[index], low), to = Math.min(edges[index + 1], high);
-    if (to <= from) return;
-    const top = to >= high ? 0 : y(to), bottom = from <= low ? TRACK : y(from);
+    return to <= from ? null : { top: to >= high ? 0 : y(to), bottom: from <= low ? TRACK : y(from) };
+  });
+}
+
+function bands(track, starts, colors, low, high, y) {
+  spans(starts, low, high, y).forEach((span, index) => {
+    if (!span) return;
     const band = el("span", { class: "band" });
-    band.style.cssText = `top: ${top}px; height: ${bottom - top}px; background: ${color};`;
+    band.style.cssText = `top: ${span.top}px; height: ${span.bottom - span.top}px; background: ${colors[index]};`;
     track.append(band);
   });
 }
 
-// A caption for a track: its name, and where each category starts that's in
-// view, leaving out any too close to the one below it to read.
-function caption(name, starts, low, high, y, said) {
-  const track = el("div", { class: "track" }, el("span", { class: "name" }, name));
-  let last = Infinity;
-  for (const start of starts) {
-    if (start <= low || start >= high || last - y(start) < 12) continue;
-    const tick = el("span", { class: "tick" }, said(start));
-    tick.style.top = `${y(start)}px`;
-    track.append(tick);
-    last = y(start);
-  }
+// The names of a track's categories, each in the middle of its band where the
+// band is tall enough to read.
+function levels(names, starts, colors, low, high, y) {
+  const track = el("div", { class: "track" });
+  spans(starts, low, high, y).forEach((span, index) => {
+    if (!span || span.bottom - span.top < 11) return;
+    const name = el("span", { class: "level" }, names[index]);
+    name.style.cssText = `top: ${(span.top + span.bottom) / 2}px; border-color: ${colors[index]};`;
+    track.append(name);
+  });
   return track;
 }
 
@@ -1754,27 +1761,39 @@ function years(history, riverName) {
   const heat = scaleOf(coolest, hottest, false);
   const starts = river?.flow_starts ?? [];
   const flows = known(history.map((year) => year.flow_cfs));
-  const least = Math.min(...flows.map((value) => value / 1.3), starts.length ? starts[0] * 0.8 : Infinity);
-  const most = Math.max(...flows.map((value) => value * 1.3), starts.length ? starts[starts.length - 1] * 1.15 : 0);
-  const water = scaleOf(Math.max(least, 1), Math.max(most, 2), true);
-  // Odds on a log scale, as they run from hundredths of a percent to several
-  // percent, with anything under the lowest shown as it.
-  const all = known(history.flatMap((year) => [year.odds, year.river_q1, year.river_median, year.river_q3]));
-  const oddsLow = Math.max(Math.min(...all, 1) * 0.8, FLOOR), oddsHigh = Math.max(...all, FLOOR * 2) * 1.25;
-  const chance = scaleOf(oddsLow, oddsHigh, true);
+  const least = Math.max(Math.min(...flows.map((value) => value / 1.3), starts.length ? starts[0] * 0.8 : Infinity), 1);
+  const most = Math.max(...flows.map((value) => value * 1.3), starts.length ? starts[starts.length - 1] * 1.15 : 0, 2);
+  const water = scaleOf(least, most, true);
+  // Odds as a multiple of the river's median date that year, on a log scale from
+  // the most any date lost against it, in any year, to the most any gained.
+  const times = (value, year) => Math.max(value / year.river_median, LEAST_TIMES);
+  const compared = history.filter((year) => year.river_median);
+  const multiples = compared.flatMap((year) => known([year.odds, year.river_min, year.river_max]).map((value) => times(value, year)));
+  const lowest = Math.min(...multiples, 1) / 1.15, highest = Math.max(...multiples, 1) * 1.15;
+  const against = scaleOf(lowest, highest, true);
   const none = () => el("span", { class: "value none" }, "—");
   const dot = (color, at) => { const node = el("span", { class: "dot" }); node.style.cssText = `top: ${at}px; background: ${color};`; return node; };
   const label = (text, at, above) => { const node = el("span", { class: "value" }, text); node.style.top = `${above ? at - 21 : at + 7}px`; return node; };
+  const heading = (text = "") => el("div", { class: "track-title" }, text);
+  const timesTrack = el("div", { class: "track" });
+  const marked = [];
+  for (const [multiple, said] of TIMES) {
+    const at = against(multiple);
+    if (multiple < lowest || multiple > highest || marked.some((other) => Math.abs(other - at) < 12)) continue;
+    const tick = el("span", { class: "level tick" }, said);
+    tick.style.top = `${at}px`;
+    timesTrack.append(tick);
+    marked.push(at);
+  }
   const swatch = (kind, color) => { const node = el("span", { class: `swatch ${kind}` }); node.style.background = color; return node; };
-  const key = (mark, text) => el("span", { class: "key-item" }, mark, text);
   const captions = el("div", { class: "year captions" }, el("strong"),
-    caption("High and low (°F)", scales.temperatureStarts, coolest, hottest, heat, (value) => `${value}°`), el("span", { class: "category" }),
-    caption("Flow (cfs)", starts, Math.max(least, 1), Math.max(most, 2), water, cfs), el("span", { class: "category" }),
-    el("div", { class: "track odds-key" }, el("span", { class: "name" }, "Odds"),
-      key(swatch("round", SHADES.up), "This date, above the median"),
-      key(swatch("round", SHADES.down), "This date, below it"),
-      key(swatch("block", SHADES.typical), "Middle half of the river's dates"),
-      key(swatch("line", SHADES.median), "The river's median date")));
+    heading("High and low (°F)"), levels(scales.temperature, scales.temperatureStarts, HEAT_BANDS, coolest, hottest, heat), el("span", { class: "category" }),
+    heading("Flow (cfs)"), levels(scales.flow, starts, FLOW_BANDS, least, most, water), el("span", { class: "category" }),
+    heading("Odds against the river's median date that year"), timesTrack,
+    el("div", { class: "odds-key" },
+      el("span", { class: "key-item" }, swatch("block", SHADES.every), "Worst to best date"),
+      el("span", { class: "key-item" }, swatch("block", SHADES.middle), "Middle half"),
+      el("span", { class: "key-item" }, swatch("line", SHADES.median), "Median date")));
   return el("div", { class: "years" }, captions, ...history.map((year) => {
     const temperature = el("div", { class: "track" });
     bands(temperature, scales.temperatureStarts, HEAT_BANDS, coolest, hottest, heat);
@@ -1788,48 +1807,53 @@ function years(history, riverName) {
       if (year.low_f !== null) temperature.append(dot(SHADES.low, low), label(`${Math.round(year.low_f)}°`, low, false));
     }
     const flow = el("div", { class: "track" });
-    bands(flow, starts, FLOW_BANDS, Math.max(least, 1), Math.max(most, 2), water);
+    bands(flow, starts, FLOW_BANDS, least, most, water);
     if (year.flow_cfs === null) flow.append(none());
     else {
-      const at = water(year.flow_cfs);
-      flow.append(dot(SHADES.mark, at), label(cfs(year.flow_cfs), at, true));
+      const top = water(year.flow_cfs);
+      const bar = el("span", { class: "flow-bar" });
+      bar.style.cssText = `top: ${top}px; height: ${TRACK - top}px; background: ${SHADES.flow};`;
+      flow.append(bar, label(cfs(year.flow_cfs), top, true));
     }
-    // The middle half of the river's dates that year, its median date as a line,
-    // and this date's odds, with an arrow from the median: green up, red down.
+    // The river's dates that year, worst to best and the middle half, against
+    // its median date, and this date's odds, with an arrow from the median.
     const odds = el("div", { class: "track" });
     const mine = year.odds, middle = year.river_median;
-    if (year.river_q1 !== null && year.river_q3 !== null) {
-      const band = el("span", { class: "band" });
-      const top = chance(Math.max(year.river_q3, FLOOR)), bottom = chance(Math.max(year.river_q1, FLOOR));
-      band.style.cssText = `top: ${top}px; height: ${Math.max(bottom - top, 2)}px; background: ${SHADES.typical};`;
-      odds.append(band);
-    }
-    if (middle !== null) {
-      const line = el("span", { class: "median" });
-      line.style.top = `${chance(Math.max(middle, FLOOR))}px`;
-      odds.append(line);
-    }
-    if (mine === null) odds.append(none());
+    if (!middle) odds.append(none());
     else {
-      const at = chance(Math.max(mine, FLOOR)), up = middle === null || mine >= middle, color = up ? SHADES.up : SHADES.down;
-      if (middle !== null) {
-        const from = chance(Math.max(middle, FLOOR)), tip = up ? at + 7 : at - 7;
+      const band = (from, to, color) => {
+        if (from === null || to === null) return;
+        const top = against(times(to, year)), bottom = against(times(from, year));
+        const node = el("span", { class: "band" });
+        node.style.cssText = `left: 6px; right: 6px; top: ${top}px; height: ${Math.max(bottom - top, 2)}px; background: ${color};`;
+        odds.append(node);
+      };
+      band(year.river_min, year.river_max, SHADES.every);
+      band(year.river_q1, year.river_q3, SHADES.middle);
+      const line = el("span", { class: "median" });
+      line.style.top = `${against(1)}px`;
+      odds.append(line);
+      if (mine === null) odds.append(none());
+      else {
+        const at = against(times(mine, year)), up = mine >= middle, color = up ? SHADES.up : SHADES.down;
+        const from = against(1), tip = up ? at + 7 : at - 7;
         if (Math.abs(tip - from) > 6) {
           odds.append(svg("svg", { class: "arrow", width: 12, height: TRACK, viewBox: `0 0 12 ${TRACK}`, "aria-hidden": "true" },
             svg("line", { x1: 6, x2: 6, y1: from, y2: tip, stroke: color, "stroke-width": 2 }),
             svg("path", { d: up ? `M2 ${tip + 5} L6 ${tip} L10 ${tip + 5}` : `M2 ${tip - 5} L6 ${tip} L10 ${tip - 5}`, fill: "none", stroke: color, "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" })));
         }
+        odds.append(dot(color, at), label(shortPercent(mine), at, up));
       }
-      odds.append(dot(color, at), label(shortPercent(mine), at, up));
     }
     const column = el("div", { class: "year" }, el("strong", {}, String(year.year)),
-      temperature, el("span", { class: "category" }, year.temperature ?? ""),
-      flow, el("span", { class: "category" }, year.flow ?? ""),
-      odds);
-    const typical = middle === null ? "" : `, the river's median date ${exactPercent(middle)}${year.river_q1 === null || year.river_q3 === null ? "" : `, its middle half ${exactPercent(year.river_q1)} to ${exactPercent(year.river_q3)}`}`;
-    const oddsSaid = mine === null ? "no odds" : `odds ${exactPercent(mine)}${typical}`;
+      heading(), temperature, el("span", { class: "category" }, year.temperature ?? ""),
+      heading(), flow, el("span", { class: "category" }, year.flow ?? ""),
+      heading(), odds, el("div", { class: "odds-key" }));
+    const multiple = mine !== null && middle ? ` (${(mine / middle).toFixed(1)}× the river's median date, ${exactPercent(middle)})` : "";
+    const range = middle && year.river_min !== null && year.river_max !== null ? `; its dates ran from ${exactPercent(year.river_min)} to ${exactPercent(year.river_max)}` : "";
+    const oddsSaid = mine === null ? "no odds" : `odds ${exactPercent(mine)}${multiple}${range}`;
     column.setAttribute("aria-label", `${year.year}: ${year.high_f === null ? "no temperature" : `high ${Math.round(year.high_f)}°F${year.low_f === null ? "" : `, low ${Math.round(year.low_f)}°F`}, ${year.temperature}`}; ${year.flow_cfs === null ? "no flow" : `${Math.round(year.flow_cfs)} cfs, ${year.flow}`}; ${oddsSaid}`);
-    column.title = mine === null && middle === null ? "" : `${year.year}: this date ${mine === null ? "—" : exactPercent(mine)}${typical}`;
+    column.title = mine === null ? "" : `${year.year}: this date ${exactPercent(mine)}${multiple}${range}`;
     return column;
   }));
 }
