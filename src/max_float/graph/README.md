@@ -12,7 +12,7 @@ What's known about each river's lottery, and each party's plan. Ingest and the s
 
 ## Schema
 
-`PK` marks a node's key. The public half is written by [load.py](load.py). The party half is the design for the service, and nothing writes it yet.
+`PK` marks a node's key. The public half is written by [load.py](load.py), and the party half by [party.py](party.py), as the service saves each edit.
 
 ```mermaid
 erDiagram
@@ -103,6 +103,7 @@ erDiagram
     int[] priority
     int[] weekday
     datetime created
+    datetime done
   }
   River }o--|| Lottery : "IN {season_start, season_end}"
   Lottery }o--|| Agency : "RUN_BY"
@@ -120,12 +121,12 @@ erDiagram
 | Node | What its properties mean |
 |---|---|
 | Lottery | One draw, with the rules in `config.LOTTERY_RULES` that apply to all of its rivers. A blank rule is one no source states |
-| River | Its `code`, three letters from `config.RIVER_CODES`, rules that differ by river, its point, and its flow categories: `flow_starts` is where each category after "not running" starts in cfs, and `flow_shares` is each category's share of lottery-season days. `overall_odds` is its overall odds in `overall_odds_season`, and `common_odds_years` its odds on its most applied-for lottery launch in each of `config.FLOW_YEARS`, the earliest of any tied, NaN for a year with none |
+| River | Its `code`, three letters from `config.RIVER_CODES`, rules that differ by river, its point, and its flow categories: `flow_starts` is where each category after "not running" starts in cfs, and `flow_shares` is each category's share of lottery-season days. `overall_odds` is its overall odds in `overall_odds_season`, and `common_odds_years` its odds on its most applied-for lottery launch in each of `config.FLOW_YEARS`, the earliest of any tied, NaN for a year with none, times its launches' mean odds over share, weighted by their applications, `load.spillover` |
 | Agency, Gauge, WeatherStation | Where a river's lottery and conditions come from. `id` is the USGS site number or NOAA station ID |
 | Day | A date and its weekday |
-| Launch | A river on a date: its expected `applications` and `permits`, its `share`, its `odds` and their interval, its `fills` in each replayed draw, and its conditions by year. `odds_years` are each year's permits over applications times `odds` over `share`. See [Conditions](#conditions). `name` is its river's code and date, which the Neo4j console shows as its caption. `active` is false once it's no longer in the data files |
+| Launch | A river on a date: its expected `applications` and `permits`, its `share`, permits over applications, its `odds`, its mean fill, and their interval, its `fills` in each of `config.LOTTERY_DRAWS` replayed draws, and its conditions by year. `odds_years` are each year's permits over applications times `odds` over `share`. See [Conditions](#conditions). `name` is its river's code and date, which the Neo4j console shows as its caption. `active` is false once it's no longer in the data files |
 | Party | Its `key`, the team name, and its `link`, `config.SITE` and the key, in plain text; its `minimum`, null for one; the `seed` of its noise; when its applications were `locked` in, if they are; when it was `created` and `edited`; and `ip_hash` for its first `config.IP_HASH_DAYS` days |
-| Applicant | A person in a party, with their ratings for each step on each scale and for odds, flow and temperature, -1 for a row not rated yet, and for each weekday, Monday first, null for one saved before weekdays were rated, which reads as every weekday Ideal, as a list can't hold null, when they joined, and when they were `done`, null if they've changed anything since. `party` is the party's `key_hash` |
+| Applicant | A person in a party, with their ratings for each step on each scale and for odds, flow, temperature and launch weekday, -1 for a row not rated yet, and for each weekday, Monday first, null for one saved before weekdays were rated, which reads as every weekday Ideal, as a list can't hold null, when they joined, and when they were `done`, null if they've changed anything since. `party` is the party's `key_hash` |
 
 | Relationship | Properties | Means |
 |---|---|---|
@@ -183,7 +184,7 @@ Flow and temperature are ordinal scales. Each launch stores its category for eve
 - A past trip's category comes from the mean of the daily highs over the trip, at the river's station. The trip is the river's `max_trip_days` from the launch day, stored as the launch's `trip_days`.
 - `temperature_years` lists that step for each year, with -1 for a year with no reading. `freezing_years` lists whether the trip had a night under 32°F.
 - `high_f_years` lists the mean high behind each step, and `low_f_years` the trip's lowest low, both in °F and in the same order, with NaN for a year with no reading.
-- `odds_years` lists the launch's odds in each of those years, permits over applications from applications_cleaned.csv, on the date that year with the launch's weekday nearest as many days from the season's first launch, as weekdays draw different numbers of applications. NaN for a year with no lottery launch then, which is every year before the data starts in 2019.
+- `odds_years` lists the launch's odds in each of those years, permits over applications from applications_cleaned.csv, on the date that year with the launch's weekday nearest as many days from the season's first launch, as weekdays draw different numbers of applications, times the launch's `odds` over its `share`, `load.spillover`, as some of its permits go to applications that listed it later. NaN for a year with no lottery launch then, which is every year before the data starts in 2019.
 
 | Summary | Is |
 |---|---|
@@ -193,7 +194,7 @@ Flow and temperature are ordinal scales. Each launch stores its category for eve
 
 ### Matching preferences
 
-Preferences are ratings, stored as each step's rating in order on each scale, each weekday's from Monday, and the priority's for odds, flow and temperature: 0 to 3, for No, OK, Good and Ideal, or Not, Some, More and Most, from `config.RATINGS` and `config.PRIORITY_RATINGS`. A row's share is its rating over its set's total, `subgraph.shares`, and a priority rated all Not shares equally.
+Preferences are ratings, stored as each step's rating in order on each scale, each weekday's from Monday, and the priority's for odds, flow, temperature and launch weekday: 0 to 3, for No, OK, Good and Ideal, or Not, Some, More and Most, from `config.RATINGS` and `config.PRIORITY_RATINGS`. A row's share is its rating over its set's total, `subgraph.shares`, and a priority rated all Not shares equally.
 
 A launch is left out of a party's subgraph when its `flow_typical` or `temperature_typical` has no share. Typical is the test because a launch's categories vary by year: on the typical categories, requiring every past year to have a share would leave the Rio Chama 1 launch and the Salt none, while typical keeps 29 of 30 and 49 of 76.
 
@@ -222,7 +223,8 @@ Each applicant rates each row, and only an applicant who has rated every row, wi
 
 ## Odds
 
-- `data/` isn't in git. Fitted odds reach the service only through the graph.
+- `data/` isn't in git, except `data/manual/`. Fitted odds reach the service only through the graph.
+- A launch's `odds` are its mean fill: how far down the shuffled line its last permit goes, over `config.LOTTERY_DRAWS` replays of its river's draw, with later choices listed as `odds.fit` learned from `config.DEMAND_CSV`. Its `fills` are each replay's, and the plan and its odds use them: an application's choices share its one place in line, so they don't add up like separate tickets. See [ingest/README.md](../ingest/README.md) and [How the odds work](../../../README.md#how-the-odds-work).
 - The beta loads ten rivers. The Rogue stays in `config.RIVERS` and the CSVs, and the load skips it until it has permit data.
 - `launches` and `plan` return odds, rounded to `config.ODDS_DIGITS` decimal places: 4 by default, a hundredth of a percent.
 - Given no river, `launches` returns every river's launches, so the page needs one call.
@@ -232,9 +234,9 @@ Each applicant rates each row, and only an applicant who has rated every row, wi
 
 A launch's odds for a party count the other parties' applications for it:
 
-p′ = permits / (applications + n)
+p′ = p · applications / (applications + n)
 
-where n is the number of other parties' applications for that launch marked applied, one for each applicant applying for it, so three applicants locked in on one launch add 3. An application counts from the moment it's marked applied, so a plan that's still being edited doesn't move anyone else's odds, and abandoned plans count for nothing. A party's own applications are never in n: the plan shares the launch's odds among them itself, as below. Other parties' applications aren't in the forecast, because it was fitted on years before max-float existed. On the Middle Fork, May 29, 2027 is expected to draw 54 applications for 12.74 permits, so 23.6%. With 10 applications from other parties it's 19.9%. Popular launches barely change. Launches with few applications, which is where the planner sends people, change the most.
+and each of its fills the same, where n is the number of other parties' applications for that launch marked applied, one for each applicant applying for it, so three applicants locked in on one launch add 3. An application counts from the moment it's marked applied, so a plan that's still being edited doesn't move anyone else's odds, and abandoned plans count for nothing. A party's own applications are never in n: the plan shares the launch's odds among them itself, as below. Other parties' applications aren't in the forecast, because it was fitted on years before max-float existed. On the Middle Fork, May 29, 2027 is expected to draw 54 first-choice applications, and its odds are 2.03%. With 10 applications from other parties they're 1.71%: `core.against`. Popular launches barely change. Launches with few applications, which is where the planner sends people, change the most.
 
 Only counts reach a party. Nothing shows which party applied.
 
@@ -258,15 +260,15 @@ source → application → launch → place → river → sink
 |---|---|---|---|
 | source → application | an application is one applicant in one lottery | the lottery's choices per application, times its applications per person | 0 |
 | application → launch | the applicant applies for the launch's river, they and at least `minimum` of its applicants have no AWAY day in the trip, and the launch is in the party's subgraph | 1 | 0 |
-| launch → place | one place for each applicant free for the launch who applies for its river | 1 | what the party's k-th application for the launch adds to log(1 − w·f^a·t^b) |
+| launch → place | one place for each applicant free for the launch who applies for its river | 1 | what the party's k-th application for the launch adds to log(1 − w·f^a·t^b·d^c) |
 | place → river | | 1 | 0 |
 | river → sink | | the river's share of the plan: unlimited in the first solve, fixed in the second | 0 |
 
-f and t are the launch's flow and temperature matches, and a and b come from the priority. w is the party's odds of winning the launch with k applications for it. Each of them has odds of p′ · applications / (applications + k − 1), since the party's own applications join the others in the draw, and w = 1 − (1 − that)^k: `plan.diluted` and `plan.won`. `plan.value` is w·f^a·t^b, or 1 − (1 − score)^k when odds are rated Not. `plan.costs` scales what each place adds to log(1 − value) to a whole number for `networkx.max_flow_min_cost`, with odds and then the date breaking ties the way `best` sorts. A place never adds more than the one before it, so the flow fills a launch's places in order.
+f, t and d are the launch's flow, temperature and weekday matches, and a, b and c come from the priority. w is the party's odds of winning the launch with k applications for it. Each of them has odds of p′ · applications / (applications + k − 1), since the party's own applications join the others in the draw, `plan.diluted`, and w = 1 − (1 − that)^k. `plan.value` is w·f^a·t^b·d^c, or 1 − (1 − score)^k when odds are rated Not. `plan.costs` scales what each place adds to log(1 − value) to a whole number for `networkx.max_flow_min_cost`, with odds and then the date breaking ties the way `best` sorts. A place never adds more than the one before it, so the flow fills a launch's places in order.
 
-Each party has a `seed`, drawn when it's made, or at its next plan if it was made before parties had them. `subgraph.noise` turns the seed and a launch into a number from 1 − size to 1 + size, always the same for that party and launch, and `plan.value` multiplies each application's odds by it. The size depends on how far the river's preferences are from the typical ones, since parties near them all want the same launches and parties far from them already differ. `subgraph.unlike` adds up how much of the flow shares, the temperature shares and the priority have moved from the typical ones, up to 1, and the size runs from `config.PLAN_NOISE`, 0.2, at 0 down to `config.PLAN_NOISE_LEAST`, 0.01, at 1. Rating only high and spicy high above No is 0.5, which gives 0.105. Only odds above Not is 0.67, which gives 0.07. Both give 0.01. Days away, rivers and trip lengths don't count. The odds shown and returned are never changed. Launches nearly as good as each other come out in a different order for each party, so the first parties to lock in don't all take the same best launches, and the same party always gets the same plan from the same settings. Two parties with the typical preferences differed in 16 of 63 launches.
+Each party has a `seed`, drawn when it's made, or at its next plan if it was made before parties had them. `subgraph.noise` turns the seed and a launch into a number from 1 − size to 1 + size, always the same for that party and launch, and `plan.value` multiplies each application's odds by it, and `plan.worth` what winning the launch is worth. The size depends on how far the river's preferences are from the typical ones, since parties near them all want the same launches and parties far from them already differ. `subgraph.unlike` adds up how much of the flow shares, the temperature shares, the priority and the weekday shares have moved from the typical ones, up to 1, and the size runs from `config.PLAN_NOISE`, 0.2, at 0 down to `config.PLAN_NOISE_LEAST`, 0.01, at 1. Rating only high and spicy high above No is 0.5, which gives 0.105. Only odds above Not is 0.75, which gives 0.06. Both give 0.01. Days away, rivers and trip lengths don't count. The odds shown and returned are never changed. Launches nearly as good as each other come out in a different order for each party, so the first parties to lock in don't all take the same best launches, and the same party always gets the same plan from the same settings. Two parties with the typical preferences differed in 16 of 63 launches.
 
-So the whole party applies for the same launches where that's worth most, which is nearly always: three applications for the best launch beat one each for the best three. An applicant gets a different launch only when they aren't free for the party's, or when so few people apply for a launch that a second application of the party's own mostly competes with its first. The odds carry wide intervals with errors in common, and applying together leans on the point estimates more than spreading would. Nothing joins one lottery's network to another's, so each lottery is solved on its own. Every cost is zero or less, so the cheapest maximum flow gives the highest odds at that priority. Launches left out of the subgraph have no edge rather than a high cost, because a maximum flow would still use a costly edge to fill spare choices. Days and weekdays decide which edges exist. They don't appear in the flow. A node joins the flow only when it carries a capacity or a cost.
+So the whole party applies for the same launches where that's worth most, which is nearly always: three applications for the best launch beat one each for the best three. An applicant gets a different launch only when they aren't free for the party's, or when so few people apply for a launch that a second application of the party's own mostly competes with its first. The odds carry wide intervals with errors in common, and applying together leans on the point estimates more than spreading would. Nothing joins one lottery's network to another's, so each lottery is solved on its own. Every cost is zero or less, so the cheapest maximum flow gives the highest odds at that priority. Launches left out of the subgraph have no edge rather than a high cost, because a maximum flow would still use a costly edge to fill spare choices. Days away, and weekdays rated No, decide which edges exist. A weekday's match is in the costs, through d. A node joins the flow only when it carries a capacity or a cost.
 
 Neo4j runs no algorithms: AuraDB Free has no Graph Data Science, and the flow is small enough to solve in Python.
 
@@ -274,11 +276,22 @@ Neo4j runs no algorithms: AuraDB Free has no Graph Data Science, and the flow is
 
 `priority` is the shares of odds, flow, temperature and launch weekday, O, F, T and W, adding up to 1. A launch's score at its river's priority is p^O·f^F·t^T·d^W. Launches are ranked by score, then odds, then date.
 
-With odds above Not, ranking by score is ranking by p·f^a·t^b·d^c, where a = F/O, b = T/O and c = W/O, which is what the flow's costs use. With all four rated the same that's p·f·t·d, so the plan maximizes the chance of at least one permit in matching conditions, 1 − ∏(1 − p′·f·t·d). Other splits give up some of that chance to lean toward odds, flow, temperature or weekday. With odds rated Not, the flow's costs are log(1 − f^F·t^T·d^W), and odds only break ties. With the weekday rated Not, weekdays matter only where one is rated No.
+With odds above Not, ranking by score is ranking by p·f^a·t^b·d^c, where a = F/O, b = T/O and c = W/O, which is what the flow's costs use. With all four rated the same that's p·f·t·d, so the flow maximizes the chance of at least one permit in matching conditions, 1 − ∏(1 − p′·f·t·d), counting each choice as its own draw. Other splits give up some of that chance to lean toward odds, flow, temperature or weekday. With odds rated Not, the flow's costs are log(1 − f^F·t^T·d^W), and odds only break ties. With the weekday rated Not, weekdays matter only where one is rated No.
 
 A priority saved before it had a part for the weekday reads with that part not rated yet, so its applicant isn't rated until they rate it: `party.with_weekday`. A river's own priority saved then takes the applicant's weekday part once they've rated it, and follows theirs until they have: `party.own_priority`.
 
-`plan` also returns `odds`: the odds of at least one permit, 1 − ∏(1 − w), with the recommended launches, with as many of each river's most common launches, those with the most applications, and the mean over every way to pick as many at random. The launches it's compared with get as many of the party's applications each as the recommended ones have on average. The first row is for all rivers, with each river's chance combined as if every river's draw were independent, and then one row for each river with launches recommended. Rivers sharing a lottery each count on their own. In a simulated draw where each application gets its first choice with a permit left, 1 − ∏(1 − p) came out slightly low, with p as permits over the applications listing a launch.
+`plan` also returns `odds`: the odds of at least one permit with the recommended applications, with each application's launches on a river swapped for as many of the river's most common launches, those with the most applications, and the mean over `config.RANDOM_PICKS` picks of as many at random: `core.compared`. Each is worked out from the replayed draws, as in [Order and swaps](#order-and-swaps). The first row is for all rivers, with each river's draws independent of every other's, and then one row for each river with launches recommended. Rivers sharing a lottery are replayed apart, so each counts on its own.
+
+### Order and swaps
+
+The flow counts each choice as if it were drawn on its own. It isn't: the lottery lines its applications up at random, and each takes its first choice with a permit left, so an application's choices share its one place in line. In each replayed draw, an application wins its first choice if its place is before that launch's fill, and each later choice if its place is between the fills of every choice before it and its own: `odds.gains`. The party's own applications for a launch thin its fills, as they do its odds: `plan.filled`.
+
+So once the flow has picked each application's launches, `plan.Polishing`:
+
+1. Lists each application's launches most worth first, `plan.ordered`. A launch's worth is what winning it is worth, f^a·t^b·d^c times the party's noise, or its score with odds rated Not: `plan.worth`. Listing them that way is never worse.
+2. For each choice in turn, `config.PLAN_SWEEPS` times, swaps it for the launch on the same river, which its applicant is free for and hasn't listed, that adds most to the plan, if that's more.
+
+In each draw, an application is worth the chance it wins each choice times that choice's worth, added up, `plan.drawn`, and a plan is worth one less the mean over draws of the product of one less each application's, `plan.plan_worth`. With all four parts of the priority rated the same, that's the chance of at least one permit in matching conditions. The plan's `odds` are the same with every worth 1. Nothing here is stored.
 
 ### A river's share
 
@@ -358,7 +371,7 @@ Every night the party half is exported to S3. If the instance is ever deleted, t
 
 ## Checks
 
-Tests run offline against a fake driver, as in `test_graph.py`. `plan` is tested on plain data without the graph, including that changing one river's priority never changes any river's share, and that widening adds only the nearest categories.
+Tests run offline against a fake driver, as in `test_graph.py`. `plan` is tested on plain data without the graph, including that changing one river's priority never changes any river's share, that widening adds only the nearest categories, and that listing an application's launches most worth first is never worse.
 
 ## Open questions
 

@@ -82,5 +82,5 @@ To rebuild the odds and these figures:
 
 ```bash
 uv run python -m max_float.odds
-uv run python notebooks/lottery_replay.py
+uv run jupyter nbconvert --to notebook --execute --inplace notebooks/lottery_replay.ipynb
 ```
