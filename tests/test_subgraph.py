@@ -240,6 +240,7 @@ def test_for_party_reads_active_launches_and_writes_nothing():
     found = sg.for_party(session, party())
     assert len(found.launches) == 1
     assert found.launches[0]["date"] == D
+    assert found.launches[0]["fills"].dtype == float
     statement, params = session.calls[0]
     assert params == {"rivers": ["Salt"]}
     assert "n.active" in statement

@@ -231,6 +231,11 @@ def test_against_counts_other_parties_locked_applications_in_the_odds():
     assert found[0]["applications"] == 125
     assert found[1]["odds"] == 0.1
     assert (every[0]["odds"], every[0]["applications"]) == (0.1, 100)
+    filled = core.against(
+        [launch("Salt", 0, 0.1, applications=100) | {"fills": [0.1, 0.2]}],
+        {("Salt", D): 25},
+    )
+    assert list(filled[0]["fills"]) == pytest.approx([0.08, 0.16])
 
 
 def test_plan_gives_each_applicant_an_application_with_rows_by_river(monkeypatch):

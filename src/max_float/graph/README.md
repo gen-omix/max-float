@@ -231,6 +231,7 @@ Each applicant rates each row, and only an applicant who has rated every row, wi
 - `data/` isn't in git, except `data/manual/`. Fitted odds reach the service only through the graph.
 - A launch's `odds` are its mean fill: how far down the shuffled line its last permit goes, over `config.LOTTERY_DRAWS` replays of its river's draw, with later choices listed as `odds.fit` learned from `config.DEMAND_CSV`. Its `fills` are each replay's, and the plan and its odds use them: an application's choices share its one place in line, so they don't add up like separate tickets. See [ingest/README.md](../ingest/README.md) and [How the odds work](../../../README.md#how-the-odds-work).
 - The beta loads ten rivers. The Rogue stays in `config.RIVERS` and the CSVs, and the load skips it until it has permit data.
+- `subgraph.read` turns each launch's `fills` into a NumPy array once, as the plan scores them many thousands of times: converting them each time took over a third of a plan's time.
 - `launches` and `plan` return odds, rounded to `config.ODDS_DIGITS` decimal places: 4 by default, a hundredth of a percent.
 - Given no river, `launches` returns every river's launches, so the page needs one call.
 - Expected applications, permits, intervals and weekday factors stay in the graph.
@@ -294,7 +295,7 @@ The flow counts each choice as if it were drawn on its own. It isn't: the lotter
 So once the flow has picked each application's launches, `plan.Polishing`:
 
 1. Lists each application's launches most worth first, `plan.ordered`. A launch's worth is what winning it is worth, f^a·t^b·d^c times the party's noise, or its score with odds rated Not: `plan.worth`. Listing them that way is never worse.
-2. For each choice in turn, `config.PLAN_SWEEPS` times, swaps it for the launch on the same river, which its applicant is free for and hasn't listed, that adds most to the plan, if that's more.
+2. For each choice in turn, `config.PLAN_SWEEPS` times, swaps it for the launch on the same river, which its applicant is free for and hasn't listed, that adds most to the plan, if that's more, trying the `config.PLAN_CANDIDATES` it could swap in that `best` ranks highest, 50, which gained exactly what trying them all did over the made-up parties in `notebooks/lottery_replay.ipynb`.
 
 In each draw, an application is worth the chance it wins each choice times that choice's worth, added up, `plan.drawn`, and a plan is worth one less the mean over draws of the product of one less each application's, `plan.plan_worth`. With all four parts of the priority rated the same, that's the chance of at least one permit in matching conditions. The plan's `odds` are the same with every worth 1. Nothing here is stored.
 
@@ -319,7 +320,7 @@ Widening adds categories and weekdays, never days. An applicant free for fewer l
 
 ### Overlapping trips
 
-An applicant can avoid overlapping trips: they rank their rivers, stored as the Applicant's `river_order`, and can't be done until every river they apply for is in it, `core.ordered`. Each launch in the subgraph carries its river's trip length, `trip`. After each lottery is solved, while such an applicant has two launches on different rivers whose trips share a day, the one on the river ranked lower is taken off the launches they can apply for, and its lottery is solved again: `plan.solve`. Each round takes one off, so it ends. Their other applications fill with the best dates left, which are worth less, so it's off unless they turn it on.
+An applicant can avoid overlapping trips: they rank their rivers, stored as the Applicant's `river_order`, and can't be done until every river they apply for is in it, `core.ordered`. Each launch in the subgraph carries its river's trip length, `trip`. After each lottery is solved, while such an applicant has two launches on different rivers whose trips share a day, every launch on the river ranked lower whose trip overlaps the higher one is taken off the launches they can apply for, all at once, and each lottery that changed is solved again: `plan.blocked` and `plan.solve`. Taking one date off at a time made the next solve pick the date beside it, which overlapped too: a team of six all avoiding overlap took 92 solves and 13 seconds, against 3 or 4 rounds and well under a second in batches. Each round takes at least one off, so it ends. Their other applications fill with the best dates left, which are worth less, so it's off unless they turn it on.
 
 ### Minimum
 

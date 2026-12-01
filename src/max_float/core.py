@@ -86,7 +86,10 @@ def against(every: Iterable[sg.Launch], counts: Counts) -> list[dict[str, object
             odds = min(1.0, launch["odds"] * thinned)
             launch = dict(launch) | {
                 "odds": round(odds, config.ODDS_DIGITS),
-                "fills": [fill * thinned for fill in launch.get("fills") or []],
+                "fills": np.asarray(
+                    [] if launch.get("fills") is None else launch["fills"], dtype=float
+                )
+                * thinned,
                 "applications": applications + n,
             }
         out.append(launch)
