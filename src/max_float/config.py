@@ -390,6 +390,26 @@ OUTFITTER_LAUNCHES = {
 INTERVAL = 90
 DRAWS = 1000
 
+# How many times each river's lottery is replayed for its launches' fills, and
+# how many random picks a plan's odds are compared with.
+LOTTERY_DRAWS = 200
+RANDOM_PICKS = 200
+
+# The grid `odds.fit` searches for how applications list their later choices:
+# the share of applications whose later choices step from the one before, the
+# chance a step goes later, the chance it goes a day further, again and again,
+# and the power on first-choice demand for the rest. A step goes at most
+# LONGEST_STEP days. A field's duplicate choice is redrawn up to REDRAWS times,
+# then left off.
+CHOICE_GRID = {
+    "walkers": tuple(round(0.05 * step, 2) for step in range(21)),
+    "forward": (0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+    "farther": (0.0, 0.1, 0.2, 0.3, 0.4, 0.5),
+    "flatten": tuple(round(0.05 * step, 2) for step in range(1, 31)),
+}
+LONGEST_STEP = 14
+REDRAWS = 20
+
 # How many launches to recommend from a lottery whose choices per application no
 # source states, as most lotteries allow this many.
 DEFAULT_CHOICES = 4
@@ -402,6 +422,11 @@ DEFAULT_CHOICES = 4
 # The further a party's are from them, the less it gets, down to PLAN_NOISE_LEAST.
 PLAN_NOISE = 0.2
 PLAN_NOISE_LEAST = 0.01
+
+# How many times the plan tries to swap each choice for a better one once the flow
+# has picked them. One sweep got nearly all of what more did, in a third of the
+# time, over made-up parties on seven rivers: see README.md.
+PLAN_SWEEPS = 1
 
 # The ratings a row can have: for each flow and temperature category and weekday,
 # and for how much odds, flow, temperature and weekday each matter. A row's share of its set is its
@@ -480,3 +505,7 @@ CLEANED_CSV = Path("data/applications_cleaned.csv")
 RIVERS_CSV = Path("data/rivers.csv")
 ODDS_CSV = Path("data/odds.csv")
 CONDITIONS_CSV = Path("data/conditions.csv")
+
+# The Forest Service's 1st to 4th choices for each launch, typed from its demand
+# tables, with the source on every row. See ingest/README.md.
+DEMAND_CSV = Path("data/manual/demand.csv")

@@ -2,6 +2,8 @@ import datetime
 import math
 import re
 
+import pytest
+
 from max_float import config
 from max_float.graph import load
 
@@ -251,6 +253,7 @@ def test_past_odds_take_the_same_weekday_nearest_the_same_day_of_the_season(
     assert load.common_odds(past)[1] == 0.05
     assert math.isnan(load.common_odds(past)[0])
     assert load.share(10.0, 50.0) == 1.0
+    assert load.past_odds("Salt", saturday, past, 0.5)[1] == 0.025
 
 
 def test_tables_give_each_launch_its_past_odds_and_each_river_its_most_common(
@@ -264,3 +267,20 @@ def test_tables_give_each_launch_its_past_odds_and_each_river_its_most_common(
     rows = load.tables([river()], [launch()], [condition("2015-06-01")], applied)
     assert rows["River"][0]["common_odds_years"] == [0.025]
     assert len(rows["Launch"][0]["odds_years"]) == 1
+
+
+def test_launches_keep_their_fills_and_past_odds_lose_what_later_choices_take(
+    monkeypatch,
+):
+    monkeypatch.setattr(config, "FLOW_YEARS", range(2025, 2026))
+    applied = [
+        {"date": "2025-03-15", "river": "Salt", "applications": "80", "permits": "2"},
+    ]
+    replayed = launch() | {"share": "0.4", "fills": "0.1 0.3"}
+    rows = load.tables([river()], [replayed], [condition("2015-06-01")], applied)
+    found = rows["Launch"][0]
+    assert found["fills"] == [0.1, 0.3]
+    assert found["share"] == 0.4
+    assert len(found["odds_years"]) == 1
+    assert rows["River"][0]["common_odds_years"] == [pytest.approx(0.0125)]
+    assert load.spillover(launch()) == 1.0

@@ -53,7 +53,8 @@ The article was published in January 2017 and updated in December 2023. Its odds
 | `data/applications_cleaned.csv` | `uv run python -m max_float.ingest.clean` | `applications.csv`, cleaned |
 | `data/rivers.csv` | `uv run python -m max_float.ingest.rivers` | One per river: RIDB permit, agency, section, point, the `config.YEAR` lottery's application window and season, USGS gauge, and flow categories |
 | `data/conditions.csv` | `uv run python -m max_float.ingest.conditions` | One per river and day of `config.FLOW_YEARS`: flow at the river's USGS gauge, high and low at its NOAA station, and their categories. Needs `rivers.csv` |
-| `data/odds.csv` | `uv run python -m max_float.odds` | Expected applications, permits and odds for each launch in the `config.YEAR` lottery |
+| `data/odds.csv` | `uv run python -m max_float.odds` | Expected applications, permits, share, odds and fills for each launch in the `config.YEAR` lottery |
+| `data/manual/demand.csv` | Typed from the Forest Service's tables | 1st, 2nd, 3rd and 4th choices and launches for each Middle Fork and Main Salmon launch in 2025, with `source_url` on every row |
 
 Every row comes from `https://ridb.recreation.gov/downloads/reservations{FY}.zip`, where FY is the fiscal year (October to September) that holds the launch date: a launch on 2021-06-01 comes from `reservations2021.zip`, one on 2021-10-05 from `reservations2022.zip`. `applications.csv` keeps this URL in `source_url`; `applications_cleaned.csv` drops it. Files before FY2019 record issued permits only, not lottery applications, so the data starts there. The fiscal years read are `config.FISCAL_YEARS`.
 
@@ -94,11 +95,20 @@ Cleaning:
 - Join `rivers.csv` on `river`, and `applications_cleaned.csv` on `date` and `river`.
 - Join `applications.csv` on `date` and `ridb_id`. It has one row a day for the lottery Gates of Lodore and the Yampa share, so each of those days joins to two rows here, one per river.
 
+`demand.csv`:
+
+- The Forest Service publishes each Four Rivers launch's 1st, 2nd, 3rd and 4th choices as [2025 Demand by Launch Date](https://www.fs.usda.gov/media/232852), for the Middle Fork and the Main Salmon. RIDB counts first choices only: its 2024 Middle Fork applications, 20,873, match the table's 20,872 first choices.
+- Each river's column totals match the table's: 19,762, 19,387, 18,822 and 18,118 on the Middle Fork, and 18,141, 17,780, 17,279 and 16,582 on the Main Salmon. Days with no launches are left out.
+- The 2024 table isn't used: its 2nd to 4th choices on each row are within a few percent of its 1st, as if each row counted the later choices of applications that chose that day first.
+- `odds.fit` finds that 70% of applications list each later choice a step from the one before, mostly a day later, and the rest spread their later choices more evenly than first choices. It halves the 2nd to 4th choices misplaced by assuming they're spread like first choices. See the README.
+
 `odds.csv`, after `applications_cleaned.csv`:
 
-- `applications` and `permits` are what each launch can expect at the most recent season's level, and `odds` is permits over applications. See [odds.py](../odds.py).
+- `applications` and `permits` are what each launch can expect at the most recent season's level, and `share` is permits over applications. RIDB's applications are first choices only, so `share` is what the odds would be if only those who chose a launch first could win it. See [odds.py](../odds.py).
+- `odds` is the launch's mean fill over `config.LOTTERY_DRAWS` replayed draws, and `fills` each draw's fill, space-separated. A launch's fill is how far down the shuffled line its last launch goes, as a share of the line: an application listing it first wins it if its place comes before then. Some of a launch's permits go to applications that listed it 2nd to 4th, so its odds are below its share: typically 62% of it on the Middle Fork in 2027.
+- Each draw has a field of applications like the expected one, with as many first choices as `applications`, and later choices listed the way `odds.fit` found in `data/manual/demand.csv`, and each launch's `permits` rounded up or down at random. Rivers sharing a lottery are replayed apart, so a choice's fill on one is a share of its own river's line.
 - Each weekday's factor on applications is fitted with a level for each week of each season. Past launches are matched by day of the season with the weekday factor removed, then each season is scaled so its mean applications and permits per launch match the most recent season's. The launch's own weekday factor is applied last.
-- `odds_low` and `odds_high` are a 90% interval from 1,000 resamples of the day's past seasons. With seven or fewer seasons a day, the interval understates the uncertainty, and it leaves out the uncertainty in the weekday factors and in the scaling.
+- `odds_low` and `odds_high` are a 90% interval from 1,000 resamples of the day's past seasons, of permits over applications, times `odds` over `share`. With seven or fewer seasons a day, the interval understates the uncertainty, and it leaves out the uncertainty in the weekday factors and in the scaling.
 - `scale_2025`, named for the most recent season, is that season's overall odds: its permits over its applications on its lottery launches. It is the level every launch's odds are scaled to, so it is the same for every launch of a river.
 - A day is a launch only if it was a lottery launch in at least half of the river's past seasons. That leaves out the Rio Chama's rarer Saturdays.
 - The Selway has one launch a day, 62 private and 16 for its four outfitters, who launch on set days. Its lottery launches are every day of its season but those in `config.OUTFITTER_LAUNCHES`, with odds from the seasons each day was a lottery launch. The outfitters' days are the ones with no lottery applications in 2025, which match the days three of them publish. One outfitter moved four of its days in 2025, so a majority of past seasons would give the old days. The four days it left have only one or two past seasons, so their odds and intervals rest on few permits: July 14 had none in 2025, so its odds are 0.

@@ -158,8 +158,8 @@ def test_the_party_applies_for_the_same_launches_together():
 def test_a_launch_few_apply_for_is_shared_less_as_its_odds_are_shared():
     salt = launch("Salt", 0, 0.5)
     assert plan.diluted(salt, 3) == pytest.approx(0.5 * 100 / 102)
-    assert plan.won(salt, 3) == pytest.approx(1 - (1 - 0.5 * 100 / 102) ** 3)
-    assert plan.won(salt | {"applications": None}, 2) == pytest.approx(0.75)
+    assert plan.filled(salt, 3) == pytest.approx([0.5 * 100 / 102])
+    assert plan.diluted(salt | {"applications": None}, 2) == pytest.approx(0.5)
     costs = plan.costs(salt | {"applications": 2}, ODDS, D, 3)
     assert costs == sorted(costs)
     assert all(cost <= 0 for cost in costs)
@@ -183,7 +183,8 @@ def test_noise_reorders_launches_nearly_as_good_and_the_party_stays_together():
     assert days(plan.solve(world(2))) == [0, 0]
     salt = launch("Salt", 0, 0.3)
     assert plan.value(salt | {"noise": 1.1}, ODDS) == pytest.approx(0.33)
-    assert plan.won(salt | {"noise": 1.1}) == pytest.approx(0.3)
+    assert plan.diluted(salt | {"noise": 1.1}) == pytest.approx(0.3)
+    assert plan.worth(salt | {"noise": 1.1}, ODDS) == pytest.approx(1.1)
 
 
 def test_with_odds_rated_not_the_party_still_applies_together():
@@ -262,3 +263,53 @@ def test_a_better_weekday_wins_over_slightly_better_odds_once_it_counts():
     better = launch("Salt", 1, 0.18, priority=weekday, party_priority=weekday)
     chosen = plan.solve([worse | {"weekday_match": 1 / 3}, better])
     assert chosen[0].date == better["date"]
+
+
+def test_worth_is_the_matches_to_their_shares_over_odds():
+    salt = launch("Salt", 0, 0.2, flow=0.5, temperature=0.8)
+    assert plan.worth(salt, EVEN) == pytest.approx(0.5 * 0.8)
+    assert plan.worth(salt, sg.Priority(2, 4, 6)) == pytest.approx(0.5**2 * 0.8**3)
+    assert plan.worth(salt, FLOW) == pytest.approx(plan.score(salt, FLOW))
+
+
+def test_listing_the_most_worth_first_is_never_worse():
+    rng = random.Random(4)
+    for _ in range(50):
+        found = [
+            launch("Salt", day, 0.1, flow=rng.uniform(0.1, 1))
+            | {"fills": [rng.uniform(0, 0.2) for _ in range(30)]}
+            for day in range(4)
+        ]
+        first = plan.drawn(found, lambda _: EVEN, {}).mean()
+        for _ in range(10):
+            rng.shuffle(found)
+            other = sum(
+                plan.worth(each, EVEN) * row
+                for each, row in zip(found, plan.chances(found, {}), strict=True)
+            ).mean()
+            assert first >= other - 1e-12
+
+
+def test_an_applications_choices_are_numbered_most_worth_first():
+    found = [
+        launch("Salt", day, 0.3 - day / 100, flow=flow, choices=3)
+        for day, flow in enumerate([0.4, 1.0, 0.7, 0.2])
+    ]
+    chosen = plan.solve(found)
+    by_choice = sorted(chosen, key=lambda each: each.choice)
+    assert days(by_choice) == [1, 2, 0]
+
+
+def test_a_later_choice_adds_only_what_fills_after_the_choices_before_it():
+    steady = launch("Salt", 0, 0.02, choices=2) | {"fills": [0.02, 0.02]}
+    close = launch("Salt", 1, 0.019, choices=2) | {"fills": [0.019, 0.019]}
+    apart = launch("Salt", 2, 0.015, choices=2) | {"fills": [0.0, 0.03]}
+    assert sorted(days(plan.solve([steady, close, apart]))) == [0, 2]
+    listed = [plan.drawn([steady, apart], lambda _: ODDS, {})]
+    assert plan.plan_worth(listed) == pytest.approx(0.025)
+
+
+def test_a_plans_worth_is_the_chance_at_least_one_application_wins():
+    one = plan.drawn([launch("Salt", 0, 0.2)], lambda _: ODDS, {})
+    assert plan.plan_worth([one, one]) == pytest.approx(1 - 0.8**2)
+    assert plan.plan_worth([]) == 0.0

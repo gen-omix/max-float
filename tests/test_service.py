@@ -105,8 +105,8 @@ def test_plan_lists_only_the_launches_to_apply_for(client, monkeypatch):
 def test_plan_compares_the_odds_for_all_rivers_then_each(client):
     found = client.post("/api/plan", json=body()).json()["odds"]
     assert [row["river"] for row in found] == [None, "Salt"]
-    assert found[0]["recommended"] == pytest.approx(0.36)
-    assert found[0]["common"] == found[0]["random"] == pytest.approx(0.36)
+    assert found[0]["recommended"] == pytest.approx(0.2)
+    assert found[0]["common"] == found[0]["random"] == pytest.approx(0.2)
 
 
 def test_the_page_gets_each_rivers_launch_dates(client):

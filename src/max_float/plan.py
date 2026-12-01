@@ -1,5 +1,6 @@
-"""The plan: which applicant applies for which launch, as a min-cost flow over the
-party's subgraph.
+"""The plan: which applicant applies for which launch, and in what order. A
+min-cost flow over the party's subgraph picks the launches, then each application
+is put in order and polished against replayed draws.
 
     source → application → launch → place → river → sink
 
@@ -9,24 +10,48 @@ party can apply for the same launch. Its first place costs what one application 
 worth, and each place after costs what one more adds, which is never more: the
 party's own applications share the launch's permits. Every cost is zero or less, so
 the cheapest maximum flow fills every application with the launches worth most at
-the priority, together where that's worth most. It's solved twice: first at the party's priority, which
-sets how many launches each river gets, then at each river's own priority with
-that share fixed, so a river's priority changes which launches it gets, never how
-many. Nothing here is stored.
+the priority, together where that's worth most. It's solved twice: first at the
+party's priority, which sets how many launches each river gets, then at each
+river's own priority with that share fixed, so a river's priority changes which
+launches it gets, never how many.
+
+The flow counts each choice as if it were drawn on its own. It isn't: a lottery
+lines its applications up at random and each takes its first choice with a launch
+left, so an application's choices share its one place in line, and it wins if that
+place comes before the last of its choices fills (see `odds`). So the flow's
+launches are then put in order and polished against the river's replayed draws. A
+launch's **worth** is what winning it is worth: its flow, temperature and weekday
+matches, each to the power of its share of the priority over odds', times the
+party's noise for it. In each draw an application is worth the chance it wins
+each of its choices times that choice's worth, added up, and listing its choices
+from most worth to least is never worse. A plan is worth one less the mean, over
+draws, of the product of one less what each application is worth: with all four
+rated the same, the chance of at least one permit in matching conditions. With
+odds rated Not, a choice is worth its score whatever its odds. Then, for each
+choice in turn, `config.PLAN_SWEEPS` times, it's swapped for the launch on the
+same river that adds most to the plan, if any adds more. Nothing here is stored.
 """
 
 import datetime
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from math import log
 from typing import NamedTuple
 
 import networkx as nx
+import numpy as np
 
 from max_float import config
 from max_float.graph import subgraph as sg
+from max_float.odds import gains
 
 SOURCE, SINK = "source", "sink"
+
+# A plan's worth is compared to this many decimal places, so that what's left of a
+# difference after rounding counts as a tie and a swap needs to add more.
+CLOSE = 12
+
+Key = tuple[str, object, int]
 
 # Costs are integers for the solver: the log of one less the launch's value, to a
 # trillionth, then its odds to a thousandth and its day of the season, so that ties
@@ -77,11 +102,6 @@ def diluted(launch: sg.Launch, held: int = 1) -> float:
     if held < 2 or not applications:
         return launch["odds"]
     return launch["odds"] * applications / (applications + held - 1)
-
-
-def won(launch: sg.Launch, held: int = 1) -> float:
-    """The party's odds of winning a launch with `held` applications for it."""
-    return 1 - (1 - diluted(launch, held)) ** held
 
 
 def value(launch: sg.Launch, priority: sg.Priority, held: int = 1) -> float:
@@ -181,31 +201,219 @@ def chosen(graph: nx.DiGraph) -> list[tuple[str, int]]:
     ]
 
 
+def worth(launch: sg.Launch, priority: sg.Priority) -> float:
+    """What winning a launch is worth at a priority: f^a·t^b·d^c, with f, t and d
+    its flow, temperature and weekday matches and a, b and c their shares of the
+    priority over odds', times the party's noise for it. With odds rated Not, its
+    score times the noise."""
+    odds, flow, temperature, weekday = priority
+    noise = launch.get("noise", 1.0)
+    if odds == 0:
+        return score(launch, priority) * noise
+    return (
+        launch["flow_match"] ** (flow / odds)
+        * launch["temperature_match"] ** (temperature / odds)
+        * launch.get("weekday_match", 1.0) ** (weekday / odds)
+        * noise
+    )
+
+
+def thinned(launch: sg.Launch, held: int) -> float:
+    """What a launch's odds and fills are multiplied by with `held` of the party's
+    applications for it: applications / (applications + held − 1), or 1."""
+    applications = launch.get("applications")
+    if held < 2 or not applications:
+        return 1.0
+    return applications / (applications + held - 1)
+
+
+def filled(launch: sg.Launch, held: int = 1) -> np.ndarray:
+    """A launch's fill in each replayed draw, for one of the party's `held`
+    applications for it. A launch with no fills fills at its odds every time."""
+    found = launch.get("fills") or [launch["odds"]]
+    return np.asarray(found, dtype=float) * thinned(launch, held)
+
+
+def ordered(
+    launches: Iterable[sg.Launch], priority_of: Callable[[sg.Launch], sg.Priority]
+) -> list[sg.Launch]:
+    """An application's launches in the order to list them: most worth first,
+    then as `best` sorts."""
+    return sorted(
+        launches,
+        key=lambda launch: (
+            -worth(launch, priority_of(launch)),
+            best(launch, priority_of(launch)),
+        ),
+    )
+
+
+def chances(
+    launches: list[sg.Launch], held: Mapping[tuple[str, object], int]
+) -> np.ndarray:
+    """The chance an application wins each of its launches, listed in this order,
+    in each draw, one row a launch, with `held` of the party's applications for
+    each (river, date)."""
+    if not launches:
+        return np.zeros((0, 1))
+    rows = [
+        filled(launch, held.get((launch["river"], launch["date"]), 1))
+        for launch in launches
+    ]
+    return gains(np.array(np.broadcast_arrays(*rows)))
+
+
+def drawn(
+    launches: list[sg.Launch],
+    priority_of: Callable[[sg.Launch], sg.Priority],
+    held: Mapping[tuple[str, object], int],
+) -> np.ndarray:
+    """What an application with these launches is worth in each draw, listed in
+    `ordered` order, at most just under 1: for each choice, its worth times the
+    chance it's won, or with odds rated Not for its river, its worth."""
+    listed = ordered(launches, priority_of)
+    if not listed:
+        return np.zeros(1)
+    total = sum(
+        worth(launch, priority_of(launch))
+        * (row if priority_of(launch).odds else np.ones_like(row))
+        for launch, row in zip(listed, chances(listed, held), strict=True)
+    )
+    return np.minimum(total, NEARLY_ONE)
+
+
+def plan_worth(values: Iterable[np.ndarray]) -> float:
+    """What a plan is worth from what each application is worth in each draw: one
+    less the mean, over draws, of the product of one less each. With odds counted,
+    the chance at least one application wins, weighted by worth."""
+    losing = np.ones(1)
+    for found in values:
+        losing = losing * (1 - found)
+    return float(1 - losing.mean())
+
+
+class Polishing:
+    """One lottery's applications, as the flow left them, being polished. Each
+    applicant's launches are split, best first, into as many applications as the
+    lottery allows a person."""
+
+    def __init__(self, launches: list[sg.Launch], picked: Mapping[str, list]):
+        self.launches = launches
+        first = launches[0]
+        self.slots = first["choices"] or config.DEFAULT_CHOICES
+        self.listed: dict[Key, list[sg.Launch]] = {}
+        for name, found in picked.items():
+            found = sorted(found, key=lambda launch: best(launch, launch["priority"]))
+            for index in range(first.get("per_person") or 1):
+                key = name, first["lottery"], index
+                self.listed[key] = found[index * self.slots : (index + 1) * self.slots]
+        self.held = Counter(
+            (launch["river"], launch["date"])
+            for found in self.listed.values()
+            for launch in found
+        )
+        self.rank = {
+            id(launch): place
+            for place, launch in enumerate(
+                sorted(launches, key=lambda launch: best(launch, launch["priority"]))
+            )
+        }
+        self.values = {key: self.value(key) for key in self.listed}
+
+    def value(self, key: Key) -> np.ndarray:
+        return drawn(self.listed[key], lambda launch: launch["priority"], self.held)
+
+    def total(self) -> float:
+        return round(plan_worth(self.values.values()), CLOSE)
+
+    def allowed(self, key: Key, launch: sg.Launch, river: str) -> bool:
+        """Whether an application can swap in a launch on a river: its applicant
+        is free for it and hasn't listed it."""
+        name = key[0]
+        return (
+            launch["river"] == river
+            and name in launch["applicants"]
+            and not any(
+                each is launch
+                for other, found in self.listed.items()
+                if other[0] == name
+                for each in found
+            )
+        )
+
+    def change(self, key: Key, launch: sg.Launch, by: int) -> None:
+        """Add a launch to an application, or with `by` −1 take it off, and
+        update what every application listing it is worth."""
+        if by > 0:
+            self.listed[key].append(launch)
+        else:
+            self.listed[key] = [each for each in self.listed[key] if each is not launch]
+        self.held[launch["river"], launch["date"]] += by
+        for other, found in self.listed.items():
+            if other == key or any(each is launch for each in found):
+                self.values[other] = self.value(other)
+
+    def tried(self, key: Key, launch: sg.Launch) -> tuple[float, int]:
+        """The plan's worth with a launch added to an application, then its place
+        in the `best` order, for sorting the best first."""
+        self.change(key, launch, 1)
+        found = self.total()
+        self.change(key, launch, -1)
+        return found, -self.rank[id(launch)]
+
+    def polish(self) -> None:
+        """For each choice in turn, `config.PLAN_SWEEPS` times, swap it for the
+        launch on its river that adds the most to the plan, if that's more."""
+        for _ in range(config.PLAN_SWEEPS):
+            for key, found in self.listed.items():
+                for launch in list(found):
+                    before = self.total()
+                    self.change(key, launch, -1)
+                    open_ = [
+                        each
+                        for each in self.launches
+                        if self.allowed(key, each, launch["river"])
+                    ]
+                    swap = max(open_, key=lambda each: self.tried(key, each))
+                    self.change(key, swap, 1)
+                    if swap is not launch and self.total() <= before:
+                        self.change(key, swap, -1)
+                        self.change(key, launch, 1)
+
+    def applications(self) -> list[Application]:
+        """The applications, each one's launches numbered in `ordered` order, an
+        applicant's later applications in a lottery after their earlier ones."""
+        out = []
+        for (name, _, index), found in self.listed.items():
+            listed = ordered(found, lambda launch: launch["priority"])
+            out += [
+                Application(
+                    name, launch["river"], launch["date"], index * self.slots + place
+                )
+                for place, launch in enumerate(listed, 1)
+            ]
+        return out
+
+
 def lottery_plan(launches: list[sg.Launch]) -> list[Application]:
     """The plan for one lottery's launches: solved at the party's priority for each
-    river's share, then at each river's own priority with that share fixed."""
+    river's share, then at each river's own priority with that share fixed, then
+    put in order and polished."""
     first = chosen(network(launches, lambda launch: launch["party_priority"]))
     shares = Counter(launches[index]["river"] for _, index in first)
     second = chosen(network(launches, lambda launch: launch["priority"], shares))
     held: dict[str, list[sg.Launch]] = defaultdict(list)
     for applicant, index in second:
         held[applicant].append(launches[index])
-    out = []
-    for applicant, found in held.items():
-        ordered = sorted(
-            found, key=lambda launch: best(launch, launch["party_priority"])
-        )
-        out += [
-            Application(applicant, launch["river"], launch["date"], choice)
-            for choice, launch in enumerate(ordered, 1)
-        ]
-    return out
+    polishing = Polishing(launches, held)
+    polishing.polish()
+    return polishing.applications()
 
 
 def solve(launches: list[sg.Launch]) -> list[Application]:
     """The plan over a party's subgraph: each applicant's launches in each lottery,
-    numbered best first at the party's priority. Nothing joins one lottery's
-    network to another's, so each is solved on its own."""
+    numbered in the order to list them. Nothing joins one lottery's network to
+    another's, so each is solved on its own."""
     by_lottery: dict[object, list[sg.Launch]] = defaultdict(list)
     for launch in launches:
         by_lottery[launch["lottery"]].append(launch)

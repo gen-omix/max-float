@@ -40,6 +40,7 @@ READ = (
     "RETURN n.river AS river, r.code AS code, l.ridb_id AS lottery, "
     "l.choices_per_application AS choices, "
     "l.applications_per_person AS per_person, n.date AS date, n.odds AS odds, "
+    "n.fills AS fills, "
     "n.applications AS applications, "
     "n.trip_days AS trip_days, n.flow_years AS flow_years, "
     "n.temperature_years AS temperature_years, "
