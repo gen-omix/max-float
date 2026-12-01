@@ -301,9 +301,11 @@ def test_history_is_each_years_readings(monkeypatch):
         "low_f": 39.0,
         "temperature": "mild",
         "odds": None,
+        "river_min": None,
         "river_q1": None,
         "river_median": None,
         "river_q3": None,
+        "river_max": None,
     }
     past = launch("Salt", 0, 0.2, odds_years=[0.1, float("nan"), 0.05])
     with_odds = core.history(past | {"day_odds_median_years": [0.02, 0.01, 0.03]})

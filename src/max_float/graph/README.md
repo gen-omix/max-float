@@ -41,9 +41,11 @@ erDiagram
     float[] flow_shares
     float overall_odds
     int overall_odds_season
+    float[] day_odds_min_years
     float[] day_odds_q1_years
     float[] day_odds_median_years
     float[] day_odds_q3_years
+    float[] day_odds_max_years
     string source_url
   }
   Agency {
@@ -123,12 +125,12 @@ erDiagram
 | Node | What its properties mean |
 |---|---|
 | Lottery | One draw, with the rules in `config.LOTTERY_RULES` that apply to all of its rivers. A blank rule is one no source states |
-| River | Its `code`, three letters from `config.RIVER_CODES`, rules that differ by river, its point, and its flow categories: `flow_starts` is where each category after "not running" starts in cfs, and `flow_shares` is each category's share of lottery-season days. `overall_odds` is its overall odds in `overall_odds_season`, and `day_odds_q1_years`, `day_odds_median_years` and `day_odds_q3_years` the lower quartile, median and upper quartile of its lottery launches' odds in each of `config.FLOW_YEARS`, from replays of that season's draw, NaN for a year with none: `load.day_odds` |
+| River | Its `code`, three letters from `config.RIVER_CODES`, rules that differ by river, its point, and its flow categories: `flow_starts` is where each category after "not running" starts in cfs, and `flow_shares` is each category's share of lottery-season days. `overall_odds` is its overall odds in `overall_odds_season`, and `day_odds_min_years`, `day_odds_q1_years`, `day_odds_median_years`, `day_odds_q3_years` and `day_odds_max_years` the least, lower quartile, median, upper quartile and most of its lottery launches' odds in each of `config.FLOW_YEARS`, from replays of that season's draw, NaN for a year with none: `load.day_odds` |
 | Agency, Gauge, WeatherStation | Where a river's lottery and conditions come from. `id` is the USGS site number or NOAA station ID |
 | Day | A date and its weekday |
 | Launch | A river on a date: its expected `applications` and `permits`, its `share`, permits over applications, its `odds`, its mean fill, and their interval, its `fills` in each of `config.LOTTERY_DRAWS` replayed draws, and its conditions by year. `odds_years` are each year's permits over applications times `odds` over `share`. See [Conditions](#conditions). `name` is its river's code and date, which the Neo4j console shows as its caption. `active` is false once it's no longer in the data files |
 | Party | Its `key`, the team name, and its `link`, `config.SITE` and the key, in plain text; its `minimum`, null for one; the `seed` of its noise; when its applications were `locked` in, if they are; when it was `created` and `edited`; and `ip_hash` for its first `config.IP_HASH_DAYS` days |
-| Applicant | A person in a party, with their ratings for each step on each scale and for odds, flow, temperature and launch weekday, -1 for a row not rated yet, and for each weekday, Monday first, null for one saved before weekdays were rated, which reads as every weekday Ideal, as a list can't hold null, when they joined, and when they were `done`, null if they've changed anything since. `party` is the party's `key_hash` |
+| Applicant | A person in a party, with their ratings for each step on each scale and for odds, flow, temperature and launch weekday, -1 for a row not rated yet, and for each weekday, Monday first, null for one saved before weekdays were rated, which reads as every weekday Ideal, as a list can't hold null, when they joined, and when they were `done`, null if they've changed anything since; and, if they avoid overlapping trips, `river_order`, their rivers from the one to keep first, null if they don't. `party` is the party's `key_hash` |
 
 | Relationship | Properties | Means |
 |---|---|---|

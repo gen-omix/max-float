@@ -205,8 +205,9 @@ def history(launch: sg.Launch) -> list[dict[str, object]]:
     """A launch's conditions in each of `config.FLOW_YEARS`: the mean
     flow over the trip in cfs, the mean high and the lowest low over the trip in °F, and
     the categories those were, by name; its odds that year, from replays of that
-    season's draw; and its river's launches' odds that year, their lower quartile,
-    median and upper quartile. None where a year has no reading."""
+    season's draw; and its river's launches' odds that year: the least, the lower
+    quartile, the median, the upper quartile and the most. None where a year has no
+    reading."""
     blank = [float("nan")] * len(config.FLOW_YEARS)
     years = zip(
         config.FLOW_YEARS,
@@ -216,9 +217,11 @@ def history(launch: sg.Launch) -> list[dict[str, object]]:
         launch["high_f_years"],
         launch["low_f_years"],
         launch.get("odds_years") or blank,
+        launch.get("day_odds_min_years") or blank,
         launch.get("day_odds_q1_years") or blank,
         launch.get("day_odds_median_years") or blank,
         launch.get("day_odds_q3_years") or blank,
+        launch.get("day_odds_max_years") or blank,
         strict=False,
     )
     return [
@@ -232,11 +235,26 @@ def history(launch: sg.Launch) -> list[dict[str, object]]:
                 config.TEMPERATURE_CATEGORIES[temperature] if temperature >= 0 else None
             ),
             "odds": reading(odds),
+            "river_min": reading(least),
             "river_q1": reading(q1),
             "river_median": reading(middle),
             "river_q3": reading(q3),
+            "river_max": reading(most),
         }
-        for year, flow, cfs, temperature, high, low, odds, q1, middle, q3 in years
+        for (
+            year,
+            flow,
+            cfs,
+            temperature,
+            high,
+            low,
+            odds,
+            least,
+            q1,
+            middle,
+            q3,
+            most,
+        ) in years
     ]
 
 

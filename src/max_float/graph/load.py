@@ -172,24 +172,20 @@ def past_odds(
 
 
 def day_odds(past: dict[datetime.date, float]) -> dict[str, list[float]]:
-    """A river's launches' odds in each of `config.FLOW_YEARS`: the lower quartile,
-    the median and the upper quartile over its lottery launches that season, each
-    `NO_VALUE` for a year with none."""
-    found: dict[str, list[float]] = {
-        "day_odds_q1_years": [],
-        "day_odds_median_years": [],
-        "day_odds_q3_years": [],
-    }
+    """A river's launches' odds in each of `config.FLOW_YEARS`: the least, the lower
+    quartile, the median, the upper quartile and the most over its lottery launches
+    that season, each `NO_VALUE` for a year with none."""
+    names = ["min", "q1", "median", "q3", "max"]
+    found: dict[str, list[float]] = {f"day_odds_{name}_years": [] for name in names}
     for year in config.FLOW_YEARS:
         season = [odds for date, odds in past.items() if date.year == year]
         if len(season) < 2:
-            low = middle = high = season[0] if season else NO_VALUE
+            values = [season[0] if season else NO_VALUE] * len(names)
         else:
             low, _, high = quantiles(season, n=4, method="inclusive")
-            middle = median(season)
-        found["day_odds_q1_years"].append(round(low, config.ODDS_DIGITS))
-        found["day_odds_median_years"].append(round(middle, config.ODDS_DIGITS))
-        found["day_odds_q3_years"].append(round(high, config.ODDS_DIGITS))
+            values = [min(season), low, median(season), high, max(season)]
+        for name, value in zip(names, values, strict=True):
+            found[f"day_odds_{name}_years"].append(round(value, config.ODDS_DIGITS))
     return found
 
 
