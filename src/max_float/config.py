@@ -395,6 +395,11 @@ DRAWS = 1000
 LOTTERY_DRAWS = 200
 RANDOM_PICKS = 200
 
+# How many times each past season's lottery is replayed, with that season's own
+# applications and permits, for its launches' odds that year. Fewer than
+# LOTTERY_DRAWS, as there are seven seasons a river, and only their means are kept.
+PAST_DRAWS = 50
+
 # The grid `odds.fit` searches for how applications list their later choices:
 # the share of applications whose later choices step from the one before, the
 # chance a step goes later, the chance it goes a day further, again and again,
@@ -504,6 +509,7 @@ APPLICATIONS_CSV = Path("data/applications.csv")
 CLEANED_CSV = Path("data/applications_cleaned.csv")
 RIVERS_CSV = Path("data/rivers.csv")
 ODDS_CSV = Path("data/odds.csv")
+PAST_ODDS_CSV = Path("data/past_odds.csv")
 CONDITIONS_CSV = Path("data/conditions.csv")
 
 # The Forest Service's 1st to 4th choices for each launch, typed from its demand

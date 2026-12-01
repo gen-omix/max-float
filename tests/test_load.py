@@ -226,7 +226,7 @@ def test_load_makes_constraints_then_runs_every_statement(monkeypatch):
         config.RIVERS_CSV: [river()],
         config.ODDS_CSV: [launch()],
         config.CONDITIONS_CSV: [condition("2015-06-01")],
-        config.CLEANED_CSV: [],
+        config.PAST_ODDS_CSV: [],
     }
     monkeypatch.setattr(load, "read", files.__getitem__)
     monkeypatch.setattr(load, "driver", lambda: Driver(session))
@@ -243,44 +243,40 @@ def test_past_odds_take_the_same_weekday_nearest_the_same_day_of_the_season(
     monkeypatch.setattr(config, "FLOW_YEARS", range(2024, 2026))
     saturday = datetime.date(2027, 3, 6)
     past = {
-        datetime.date(2025, 3, 6): (100.0, 50.0),
-        datetime.date(2025, 3, 8): (200.0, 10.0),
-        datetime.date(2025, 3, 9): (10.0, 50.0),
+        datetime.date(2025, 3, 6): 0.4,
+        datetime.date(2025, 3, 8): 0.05,
+        datetime.date(2025, 3, 9): 0.9,
     }
     found = load.past_odds("Salt", saturday, past)
     assert math.isnan(found[0])
     assert found[1] == 0.05
-    assert load.common_odds(past)[1] == 0.05
-    assert math.isnan(load.common_odds(past)[0])
-    assert load.share(10.0, 50.0) == 1.0
-    assert load.past_odds("Salt", saturday, past, 0.5)[1] == 0.025
 
 
-def test_tables_give_each_launch_its_past_odds_and_each_river_its_most_common(
+def test_a_rivers_day_odds_are_the_quartiles_of_its_launches_each_year(monkeypatch):
+    monkeypatch.setattr(config, "FLOW_YEARS", range(2023, 2026))
+    past = {datetime.date(2025, 3, day): day / 10 for day in range(1, 6)} | {
+        datetime.date(2024, 3, 1): 0.07
+    }
+    found = load.day_odds(past)
+    assert math.isnan(found["day_odds_median_years"][0])
+    assert [each[1] for each in found.values()] == [0.07, 0.07, 0.07]
+    assert [each[2] for each in found.values()] == [0.2, 0.3, 0.4]
+
+
+def test_tables_give_launches_their_replayed_past_odds_and_rivers_their_day_odds(
     monkeypatch,
 ):
     monkeypatch.setattr(config, "FLOW_YEARS", range(2025, 2026))
-    applied = [
-        {"date": "2025-06-03", "river": "Salt", "applications": "40", "permits": "4"},
-        {"date": "2025-03-15", "river": "Salt", "applications": "80", "permits": "2"},
-    ]
-    rows = load.tables([river()], [launch()], [condition("2015-06-01")], applied)
-    assert rows["River"][0]["common_odds_years"] == [0.025]
-    assert len(rows["Launch"][0]["odds_years"]) == 1
-
-
-def test_launches_keep_their_fills_and_past_odds_lose_what_later_choices_take(
-    monkeypatch,
-):
-    monkeypatch.setattr(config, "FLOW_YEARS", range(2025, 2026))
-    applied = [
-        {"date": "2025-03-15", "river": "Salt", "applications": "80", "permits": "2"},
+    replays = [
+        {"date": "2025-03-15", "river": "Salt", "odds": "0.0125"},
+        {"date": "2025-06-03", "river": "Salt", "odds": "0.04"},
+        {"date": "2025-06-03", "river": "Yampa", "odds": "0.9"},
     ]
     replayed = launch() | {"share": "0.4", "fills": "0.1 0.3"}
-    rows = load.tables([river()], [replayed], [condition("2015-06-01")], applied)
+    rows = load.tables([river()], [replayed], [condition("2015-06-01")], replays)
     found = rows["Launch"][0]
     assert found["fills"] == [0.1, 0.3]
     assert found["share"] == 0.4
     assert len(found["odds_years"]) == 1
-    assert rows["River"][0]["common_odds_years"] == [pytest.approx(0.0125)]
-    assert load.spillover(launch()) == 1.0
+    assert rows["River"][0]["day_odds_median_years"] == [pytest.approx(0.0263)]
+    assert rows["River"][0]["day_odds_q3_years"] == [pytest.approx(0.0331)]

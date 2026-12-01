@@ -296,3 +296,19 @@ def test_history_keeps_lottery_launches():
         row("2025-03-03", "Selway", 5, 1),
     ]
     assert history(rows, "Salt") == {datetime.date(2025, 3, 1): (5.0, 1.0)}
+
+
+def test_past_odds_replay_each_season_with_its_own_applications_and_permits():
+    start = seasons.season("Salt", 2024)[0]
+    past = {
+        start: (40.0, 2.0),
+        start + datetime.timedelta(1): (4.0, 2.0),
+        start + datetime.timedelta(2): (10.0, 0.0),
+        seasons.season("Salt", 2025)[0]: (20.0, 1.0),
+    }
+    found = odds.past_odds("Salt", past, CHOICES, draws=40)
+    by_date = {row["date"]: row["odds"] for row in found}
+    assert [row["date"].year for row in found] == [2024, 2024, 2024, 2025]
+    assert by_date[start + datetime.timedelta(1)] > by_date[start]
+    assert by_date[start + datetime.timedelta(2)] == 0.0
+    assert 0 < by_date[start] <= 2 / 40
