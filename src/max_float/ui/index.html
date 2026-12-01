@@ -25,6 +25,51 @@
   .top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
   .top h1 { margin-right: auto; }
   .top a { color: var(--accent); font-weight: 600; }
+  /* The FAQ, from the top of every page and beside the parts it explains. */
+  .top a.faq, a.faq-button {
+    display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--accent); border-radius: 999px;
+    padding: 4px 12px 4px 6px; background: #fff; text-decoration: none; font-weight: 600; color: var(--accent);
+  }
+  .top a.faq::before, a.faq-button::before {
+    content: "?"; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+    border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700;
+  }
+  .top a.faq:hover, a.faq-button:hover { background: var(--accent-soft); }
+  a.faq-help {
+    display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: 8px;
+    border-radius: 50%; border: 1.5px solid var(--accent); background: #fff; color: var(--accent);
+    font-size: 13px; font-weight: 700; line-height: 1; text-decoration: none; vertical-align: 2px;
+  }
+  a.faq-help:hover { background: var(--accent-soft); }
+  a.faq-link { color: var(--accent); font-weight: 600; }
+  #banner a.faq-link { color: #fff; text-decoration: underline; }
+  .cover .faq-line, .guide .faq-line { margin: 14px 0 0; }
+  /* A lottery's permit page on Recreation.gov, beside its applications. */
+  a.apply {
+    display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; padding: 3px 12px; border-radius: 999px;
+    background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; vertical-align: 1px;
+  }
+  a.apply:hover { background: #164a8a; }
+  /* An applicant who avoids overlapping trips ranks their rivers. */
+  .overlap { margin-top: 12px; }
+  .overlap .toggle { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .overlap .toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .overlap .why { color: var(--muted); font-size: 13px; margin: 4px 0 8px 26px; }
+  .overlap .ranking { margin-left: 26px; }
+  .overlap .ranking .options { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .overlap .rank {
+    font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px;
+    border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; box-shadow: inset 3px 0 0 var(--river);
+  }
+  .overlap .rank .number {
+    display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%;
+    border: 1.5px dashed var(--line); font-size: 11px; font-weight: 700;
+  }
+  .overlap .rank.ranked .number { border: 0; background: var(--ink); color: #fff; }
+  .overlap .rank:disabled { cursor: default; color: var(--ink); }
+  .overlap .rank:disabled:not(.ranked) { opacity: 0.6; }
+  .overlap.missing .ranking { border-radius: 6px; box-shadow: 0 0 0 2px var(--critical); padding: 4px 6px; }
+  .overlap.missing .ranking .need { color: var(--critical); font-weight: 600; }
   /* Everything the open tab sets sits on one sheet in that tab's color, joined to
      its tab. */
   .sheet {
@@ -233,7 +278,7 @@
   .widened-tag { margin-left: 6px; color: var(--critical); font-size: 12px; font-weight: 700; }
   .chip.widened { box-shadow: 0 0 0 2px var(--critical); }
   .drafts .draft-date.widened { border-color: var(--critical); }
-  .applications h3 a { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .applications h3 a.apply { margin-left: auto; color: #fff; }
   .ratings .no-share .name { color: #8b8a84; }
   .ratings .added .name { color: var(--critical); font-weight: 600; }
   .ratings .bar { height: 8px; background: #efeee9; border-radius: 4px; overflow: hidden; margin-left: 6px; }
@@ -500,7 +545,7 @@
 </head>
 <body>
 <div class="page">
-  <header class="top"><h1>max-float</h1><a href="/">Change team</a><a href="/faq" target="_blank" rel="noopener">FAQ</a></header>
+  <header class="top"><h1>max-float</h1><a href="/">Change team</a><a class="faq" href="/faq" target="_blank" rel="noopener">FAQ</a></header>
   <nav class="tabs" id="tabs" aria-label="Applicants"></nav>
   <div class="sheet" id="sheet">
     <div class="status" id="status" hidden>
@@ -537,12 +582,12 @@
     <div class="layout">
       <aside>
         <div class="panel" id="preferences"></div>
-        <div class="panel" id="rivers-panel"><h2 id="rivers-title"></h2><div id="rivers"></div></div>
+        <div class="panel" id="rivers-panel"><h2><span id="rivers-title"></span><a class="faq-help" href="/faq#flow-levels" target="_blank" rel="noopener" title="How the flow levels are defined" aria-label="How the flow levels are defined (FAQ)">?</a></h2><div id="rivers"></div></div>
       </aside>
       <main>
         <section class="panel">
           <div class="heading">
-            <h2 id="calendar-title"></h2>
+            <h2><span id="calendar-title"></span><a class="faq-help" href="/faq#availability" target="_blank" rel="noopener" title="How availability works" aria-label="How availability works (FAQ)">?</a></h2>
             <div class="actions">
               <button type="button" class="secondary" id="all-away">Set all dates unavailable</button>
               <button type="button" class="secondary danger" id="clear-dates">Clear dates</button>
@@ -555,7 +600,7 @@
         </section>
         <div id="out" hidden>
           <section class="panel">
-            <h2 id="odds-title">Odds of at least one permit</h2>
+            <h2><span id="odds-title">Odds of at least one permit</span><a class="faq-help" href="/faq#statistics" target="_blank" rel="noopener" title="How the odds work" aria-label="How the odds work (FAQ)">?</a></h2>
             <p class="headline" id="headline"></p>
             <div class="chart" id="odds"></div>
           </section>
@@ -922,10 +967,10 @@ function defaultSets() {
 // The preferences for every river, titled by whose they are, with what to do
 // beside each part while it can be set.
 function preferencesPanel() {
-  const words = el("span"), title = el("h2", {}, el("span", { class: "step", "aria-hidden": "true" }, "2"), words);
+  const words = el("span"), title = el("h2", {}, el("span", { class: "step", "aria-hidden": "true" }, "2"), words, faqHelp("settings", "What the settings do"));
   const sub = el("p", { class: "sub" }), splits = el("div");
   const root = document.getElementById("preferences");
-  root.append(title, sub, ...defaultSets(), splits, minimumControl());
+  root.append(title, sub, ...defaultSets(), splits, overlapControl(), minimumControl());
   splitControls(splits);
   syncs.push(() => {
     const own = mode() !== "team";
@@ -946,6 +991,11 @@ function preferencesPanel() {
 }
 
 // A ? that opens a short definition on hover or focus, or on a tap.
+// A link to an answer in the FAQ, in a new tab: as words, or as a "?" beside a
+// title.
+const faqLink = (anchor, text) => el("a", { class: "faq-link", href: `/faq#${anchor}`, target: "_blank", rel: "noopener" }, text);
+const faqHelp = (anchor, label) => el("a", { class: "faq-help", href: `/faq#${anchor}`, target: "_blank", rel: "noopener", title: label, "aria-label": `${label} (FAQ)` }, "?");
+
 function info(id, text) {
   const tip = el("span", { role: "tooltip", id }, text);
   const button = el("button", { type: "button", "aria-describedby": id, "aria-label": "What's this?" }, "?");
@@ -1244,7 +1294,8 @@ function guide() {
   calendar(months, { launches: false });
   const third = step("Step 3 of 3", [datesTitle], datesWhy, el("div", { class: "buttons" }, allAway, clear), months,
     el("div", { class: "actions" }, toBack, finish));
-  dialog.append(first, second, third);
+  dialog.append(first, second, third,
+    el("p", { class: "faq-line" }, el("a", { class: "faq-button", href: "/faq", target: "_blank", rel: "noopener" }, "Questions? Read the FAQ")));
   const go = (to) => {
     guideStep = to;
     [first, second, third].forEach((section, index) => { section.hidden = to !== index + 1; });
@@ -1294,9 +1345,11 @@ function guide() {
       el("li", {}, "Selecting \u201cNo\u201d will entirely exclude dates that typically have that condition, e.g., most people will probably want to select \u201cNo\u201d for Flow = \u201cnot running\u201d."),
       el("li", {}, "These are ", named(who, "'s"), " default preferences for all rivers. ", named(who, "'s"),
         " preferences for each individual river can be updated in the \u201cIndividual river preferences\u201d section."),
-      el("li", {}, named(who, "'s"), " preference settings can be updated at any time until the team locks in to get their dates."));
+      el("li", {}, named(who, "'s"), " preference settings can be updated at any time until the team locks in to get their dates."),
+      el("li", {}, faqLink("settings", "What the settings do"), " and ", faqLink("flow-levels", "how the flow levels are defined"), ", in the FAQ."));
     datesTitle.replaceChildren("When is ", named(who), " not available?");
-    datesWhy.replaceChildren("Select the dates ", named(who), " ", el("strong", {}, "is not"), " available this season.");
+    datesWhy.replaceChildren("Select the dates ", named(who), " ", el("strong", {}, "is not"), " available this season. A launch date only counts if ",
+      named(who), " is free for the whole trip, from launch day through the trip length set for that river. ", faqLink("availability", "How availability works"));
     dialog.showModal();
     go(chosen().length === 0 ? 1 : 2);
   };
@@ -1853,7 +1906,7 @@ function lotteryTable(group, withApplicant = false, apart = () => []) {
   const url = group[0].lottery_url;
   return el("div", { class: `river-launches${widened ? " widened" : ""}` },
     el("h3", {}, ...swatches, `${names.join(" and ")}${widened ? " (widened)" : ""}`,
-      el("a", { href: url, target: "_blank", rel: "noopener" }, url.replace(/^https:\/\/(www\.)?/, ""))),
+      el("a", { class: "apply", href: url, target: "_blank", rel: "noopener", title: url }, "Apply on Recreation.gov \u2197")),
     el("table", {},
       el("thead", {}, el("tr", {}, ...(withApplicant ? [el("th", {}, "Applicant")] : []), el("th", {}, "Choice"), el("th", {}, "Date"), ...(several ? [el("th", {}, "River")] : []),
         el("th", { class: "number" }, "Odds"), el("th", {}, "Typical flow"), el("th", {}, "Typical temperature"), el("th"))),
@@ -2067,7 +2120,7 @@ function whoCover() {
     button.addEventListener("click", () => { iAm(partyKey, name); close(); show(name); });
     return button;
   });
-  const field = el("input", { type: "text", maxLength: 40, placeholder: "Your name", autocomplete: "off", disabled: isLocked() });
+  const field = el("input", { type: "text", maxLength: 40, placeholder: "Dwight Waters", autocomplete: "off", disabled: isLocked() });
   field.setAttribute("aria-label", "Your name");
   const told = el("div", { class: "said", role: "alert", hidden: true });
   const joining = el("form", {}, field, el("button", { type: "submit", class: "secondary", disabled: isLocked() }, isLocked() ? "Unlock to add a name" : "Add me"));
@@ -2133,7 +2186,7 @@ async function cover(...said) {
   const last = await suggestion();
   const told = el("div", { class: "said", role: "alert", hidden: said.length === 0 }, ...said.map((line) => (typeof line === "string" ? el("p", {}, line) : line)));
   const say = (...lines) => { told.replaceChildren(...lines.map((line) => (typeof line === "string" ? el("p", {}, line) : line))); told.hidden = false; };
-  const name = el("input", { type: "text", maxLength: 40, placeholder: "Your name", autocomplete: "off" });
+  const name = el("input", { type: "text", maxLength: 40, placeholder: "Dwight Waters", autocomplete: "off" });
   name.setAttribute("aria-label", "Your name");
   const begun = el("form", {}, name, el("button", { type: "submit", class: last ? "secondary" : "primary" }, "Start planning"));
   begun.addEventListener("submit", async (event) => {
@@ -2149,13 +2202,13 @@ async function cover(...said) {
     if (!response?.ok) { say("Couldn't start the plan."); return; }
     location.replace(`/${(await response.json()).key}#created`);
   });
-  const teamField = el("input", { type: "text", maxLength: 120, placeholder: "team name or link", autocomplete: "off", spellcheck: false });
+  const teamField = el("input", { type: "text", maxLength: 120, placeholder: "sparkly-purple-cows", autocomplete: "off", spellcheck: false });
   teamField.setAttribute("aria-label", "Team name");
   const joined = el("form", {}, teamField, el("button", { type: "submit", class: "secondary" }, "Open plan"));
   joined.addEventListener("submit", async (event) => {
     event.preventDefault();
     const found = teamName(teamField.value);
-    if (!found) { say("A team name is three words, like salty-orange-otters."); return; }
+    if (!found) { say("A team name is three words, like sparkly-purple-cows."); return; }
     const response = await fetch(`/api/party/${found}`).catch(() => null);
     if (response?.ok) { location.assign(`/${found}`); return; }
     say(response?.status === 404 ? "No team by that name." : "Can't reach the team.");
@@ -2176,7 +2229,8 @@ async function cover(...said) {
     el("p", { class: "rivers" }, rivers.map((river) => river.name).join(" · ")),
     el("p", { class: "why" },
     "max-float picks launch dates with the best historical permit odds, weather, and flows and your availability. Another strong way to boost your odds is to apply for the same launch dates as the people you usually boat with, as a team. "
-    + "You can add tabs to optimize which dates are best for your team of boaters together, or just fill out one set of preferences if you prefer to optimize solo."));
+    + "You can add tabs to optimize which dates are best for your team of boaters together, or just fill out one set of preferences if you prefer to optimize solo."),
+    el("p", { class: "faq-line" }, el("a", { class: "faq-button", href: "/faq", target: "_blank", rel: "noopener" }, "How max-float works: read the FAQ")));
   let open = null;
   if (last) {
     open = el("a", { class: "primary", href: `/${last.key}` }, "Open this team");
