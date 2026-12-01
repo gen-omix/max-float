@@ -510,6 +510,9 @@ CLEANED_CSV = Path("data/applications_cleaned.csv")
 RIVERS_CSV = Path("data/rivers.csv")
 ODDS_CSV = Path("data/odds.csv")
 PAST_ODDS_CSV = Path("data/past_odds.csv")
+# Where `python -m max_float.graph.teams` saves a backup of the teams it changes,
+# unless told another folder or an s3:// location. data/ isn't in git.
+BACKUPS = Path("data/backups")
 CONDITIONS_CSV = Path("data/conditions.csv")
 
 # The Forest Service's 1st to 4th choices for each launch, typed from its demand
