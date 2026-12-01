@@ -53,6 +53,7 @@
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { font-weight: 650; }
   td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
+  td.date { white-space: nowrap; }
   code { font-size: 0.9em; background: #ecebe5; border-radius: 4px; padding: 1px 4px; }
   .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
   .flow span {
@@ -348,8 +349,8 @@
         <table>
           <thead><tr><th></th><th>Ana</th><th>Ben</th><th>Result</th></tr></thead>
           <tbody>
-            <tr><td>Greedy, Ana first</td><td>June 1</td><td>June 1</td><td>Both applications compete for June 1's permits, and June 5 goes unused</td></tr>
-            <tr><td>Min-cost flow</td><td>June 5</td><td>June 1</td><td>Two different dates, so two separate chances</td></tr>
+            <tr><td>Greedy, Ana first</td><td class="date">June 1</td><td class="date">June 1</td><td>Both applications compete for June 1's permits, and June 5 goes unused</td></tr>
+            <tr><td>Min-cost flow</td><td class="date">June 5</td><td class="date">June 1</td><td>Two different dates, so two separate chances</td></tr>
           </tbody>
         </table>
       </div>
