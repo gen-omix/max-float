@@ -342,7 +342,18 @@
       <p>over every way of filling the applications that the rules allow.</p>
       <div class="plain"><p><strong>In plain terms:</strong> of every way to assign dates to people that the rules allow, the flow finds the one that gives the team the best chance of at least one permit it will enjoy, and it does that without trying them one by one.</p></div>
       <p>It's solved in milliseconds, twice: first to set each river's share of applications, then at each river's own priority with that share fixed, so a river's preferences change which dates it gets, never how many.</p>
-      <p><strong>Why not a greedy algorithm?</strong> Greedy is the obvious alternative, so the flow has to earn its place: let each person, one after another, take the best dates still worth taking. It's simple and fast, but its answer depends on who goes first. Say Ana is free on June 1 and June 5, Ben only on June 1, June 1 is a little better, and each lists one date. If Ana picks first, Ana takes June 1. Then Ben's only option is June 1 too, so their two applications split one date's permits while June 5 goes unused. The flow puts Ana on June 5 and Ben on June 1. Whether piling a team onto one date beats spreading it out depends on the numbers, and the flow weighs that exactly, for everyone at once.</p>
+      <p><strong>Why not a greedy algorithm?</strong> The obvious, simpler way to plan is greedy: go through the team one person at a time, and give each person the best dates still open. It's fast, but each person's picks ignore everyone after them, so the result depends on who happens to go first.</p>
+      <p>A small example. Ana and Ben each list one date. June 1 is slightly better than June 5. Ana can go either day, but Ben can only go June 1.</p>
+      <div class="table">
+        <table>
+          <thead><tr><th></th><th>Ana</th><th>Ben</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td>Greedy, Ana first</td><td>June 1</td><td>June 1</td><td>Both applications compete for June 1's permits, and June 5 goes unused</td></tr>
+            <tr><td>Min-cost flow</td><td>June 5</td><td>June 1</td><td>Two different dates, so two separate chances</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The flow looks at everyone's options at once, so Ana's pick leaves room for Ben. That doesn't mean it always spreads a team out: when one date is much better, several applications on it can beat spreading them. The flow weighs that trade-off exactly, for the whole team together.</p>
       <p><strong>Why a hybrid.</strong> The flow is exact for a simplified model in which each choice is its own ticket. The replays are exact about the lottery, but searching every combination of dates against them is slow. So max-float uses each for what it does best. The flow finds a strong, consistent set of dates for the whole team in milliseconds. The replays then fix what the flow can't see:</p>
       <ol>
         <li><strong>Rank order.</strong> In each draw, an application wins the first of its dates still open when its turn comes, so listing them most valuable first is never worse. That alone raised the chance of a permit in conditions the team likes by 12.7%.</li>
