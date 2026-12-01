@@ -1,7 +1,6 @@
 import datetime
 from collections import Counter
 from itertools import combinations
-from math import prod
 
 import pytest
 
@@ -51,16 +50,17 @@ def stored(**changes):
     return party.Party(None, {}, {}, [], None, when, when, 7)._replace(**changes)
 
 
-def test_at_random_is_the_mean_over_every_pick():
-    odds = [0.1, 0.4, 0.05, 0.3, 0.2]
-    every = [
-        1 - prod(1 - odds[i] for i in picked) for picked in combinations(range(5), 3)
-    ]
-    assert core.at_random(odds, 3) == pytest.approx(sum(every) / len(every))
-
-
-def test_at_random_with_every_launch_is_the_odds_of_them_all():
-    assert core.at_random([0.5, 0.5], 2) == pytest.approx(0.75)
+def listing(*launches, applicant="A"):
+    """One applicant's choices for these launches, numbered in order on each
+    river's own application."""
+    numbered = Counter()
+    out = []
+    for each in launches:
+        numbered[each["river"]] += 1
+        out.append(
+            Application(applicant, each["river"], each["date"], numbered[each["river"]])
+        )
+    return out
 
 
 def test_compared_takes_the_most_applied_for_launches_as_most_common():
@@ -70,14 +70,13 @@ def test_compared_takes_the_most_applied_for_launches_as_most_common():
         launch("Salt", 2, 0.5, applications=50),
         launch("Salt", 3, 0.4, applications=60),
     ]
-    found = core.compared([every[2], every[3]], every)
+    found = core.compared(listing(every[2], every[3]), every)
     assert [each["river"] for each in found] == [None, "Salt"]
     salt = found[1]
-    assert salt["recommended"] == pytest.approx(1 - 0.5 * 0.6)
-    assert salt["common"] == pytest.approx(1 - 0.9 * 0.8)
-    assert salt["random"] == pytest.approx(
-        core.at_random([0.1, 0.2, 0.5, 0.4], 2), abs=1e-4
-    )
+    assert salt["recommended"] == pytest.approx(0.5)
+    assert salt["common"] == pytest.approx(0.2)
+    pairs = [max(a, b) for a, b in combinations([0.1, 0.2, 0.5, 0.4], 2)]
+    assert salt["random"] == pytest.approx(sum(pairs) / len(pairs), abs=0.03)
 
 
 def test_compared_says_how_many_recommended_are_among_the_most_common():
@@ -88,28 +87,37 @@ def test_compared_says_how_many_recommended_are_among_the_most_common():
         launch("Yampa", 0, 0.1, applications=400),
         launch("Yampa", 1, 0.3, applications=40),
     ]
-    overall, salt, yampa = core.compared([every[0], every[2], every[4]], every)
+    found = listing(every[0], every[2], every[4])
+    overall, salt, yampa = core.compared(found, every)
     assert (salt["launches"], salt["in_common"]) == (2, 1)
     assert (yampa["launches"], yampa["in_common"]) == (1, 0)
     assert (overall["launches"], overall["in_common"]) == (3, 1)
 
 
-def test_compared_for_all_rivers_combines_each_rivers_odds():
+def test_compared_for_all_rivers_combines_each_lotterys_odds():
     every = [launch("Salt", day, 0.1 * (day + 1)) for day in range(3)]
     every += [launch("Yampa", day, 0.05 * (day + 1)) for day in range(3)]
-    overall, salt, yampa = core.compared([every[2], every[5]], every)
+    overall, salt, yampa = core.compared(listing(every[2], every[5]), every)
     assert overall["recommended"] == pytest.approx(1 - 0.7 * 0.85)
     assert overall["common"] == pytest.approx(
         1 - (1 - salt["common"]) * (1 - yampa["common"]), abs=1e-4
     )
     assert overall["random"] == pytest.approx(
-        1 - (1 - salt["random"]) * (1 - yampa["random"]), abs=1e-4
+        1 - (1 - salt["random"]) * (1 - yampa["random"]), abs=0.02
     )
+
+
+def test_compared_counts_one_application_once_however_many_choices_it_has():
+    every = [launch("Salt", day, 0.2) for day in range(4)]
+    one = core.compared(listing(*every), every)[1]
+    assert one["recommended"] == pytest.approx(0.2)
+    two = listing(every[0]) + listing(every[1], applicant="B")
+    assert core.compared(two, every)[1]["recommended"] == pytest.approx(1 - 0.8**2)
 
 
 def test_compared_leaves_out_rivers_with_nothing_recommended():
     every = [launch("Salt", 0, 0.1), launch("Yampa", 0, 0.2)]
-    assert [each["river"] for each in core.compared([every[0]], every)] == [
+    assert [each["river"] for each in core.compared(listing(every[0]), every)] == [
         None,
         "Salt",
     ]
@@ -117,7 +125,7 @@ def test_compared_leaves_out_rivers_with_nothing_recommended():
 
 def test_row_names_the_typical_categories_and_who_applies():
     found = core.row(
-        launch("Salt", 0, 0.2), Application("Gen", "Salt", D, 2), 1, widened=True
+        launch("Salt", 0, 0.2), Application("Gen", "Salt", D, 2), 0.2, 0.2, True
     )
     assert found["odds"] == found["party_odds"] == 0.2
     assert found["flow_typical"] == "normal"
@@ -132,7 +140,8 @@ def test_row_links_to_its_lotterys_permit_page():
     found = core.row(
         launch("Salt", 0, 0.2, lottery=249275),
         Application("Gen", "Salt", D, 1),
-        1,
+        0.2,
+        0.2,
         widened=False,
     )
     assert found["lottery_url"] == "https://www.recreation.gov/permits/249275"
@@ -182,12 +191,26 @@ def test_rows_share_a_launchs_odds_among_the_partys_applications_for_it():
 
 def test_compared_counts_every_application_for_a_launch():
     every = [launch("Salt", day, 0.2, applications=10 + day) for day in range(4)]
-    stacked = core.compared([every[0]] * 3, every)[1]
+    three = [each for name in "ABC" for each in listing(every[0], applicant=name)]
+    stacked = core.compared(three, every)[1]
     assert stacked["recommended"] == pytest.approx(
         1 - (1 - 0.2 * 10 / 12) ** 3, abs=1e-4
     )
     assert stacked["common"] == pytest.approx(1 - (1 - 0.2 * 13 / 15) ** 3, abs=1e-4)
-    assert stacked["recommended"] > core.compared([every[0]], every)[1]["recommended"]
+    alone = core.compared(listing(every[0]), every)[1]["recommended"]
+    assert stacked["recommended"] > alone
+
+
+def test_rows_give_each_choice_what_it_adds_after_the_ones_before_it():
+    early = launch("Salt", 0, 0.2) | {"fills": [0.1, 0.3]}
+    late = launch("Salt", 1, 0.2) | {"fills": [0.2, 0.2]}
+    by_launch = {("Salt", each["date"]): each for each in (early, late)}
+    found = core.rows(listing(early, late), by_launch, {})
+    assert [each["odds"] for each in found] == [
+        pytest.approx(0.2),
+        pytest.approx(0.05),
+    ]
+    assert sum(each["odds"] for each in found) == pytest.approx(0.25)
 
 
 def test_dates_are_one_rivers_launch_dates_in_order(monkeypatch):
@@ -387,7 +410,7 @@ def test_party_plan_reads_the_party_counts_others_and_saves_the_team_plan(graph)
     assert len(rows) == 8
     assert {each["applicant"] for each in rows} == {"Gen", "Sam"}
     held = Counter(each["date"] for each in rows)
-    assert sum(1 for count in held.values() if count == 2) >= 3
+    assert sum(1 for count in held.values() if count == 2) >= 2
     assert all(each["date"] != D for each in rows if each["applicant"] == "Sam")
     assert Counter(each["applicant"] for each in rows) == {"Gen": 4, "Sam": 4}
     assert {each["lottery"] for each in rows} == {"Salt"}

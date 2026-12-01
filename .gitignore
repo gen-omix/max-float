@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
-data/
+data/*
+!data/manual/
 .DS_store
 .pytest_cache
 Claude\ outputs/

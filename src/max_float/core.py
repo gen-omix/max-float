@@ -5,19 +5,20 @@ loaded, so restart the service after loading. A party's plan reads the party and
 other parties' locked-in applications each time.
 """
 
+import random
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from functools import cache
-from math import comb, isnan, prod
+from math import isnan
 from statistics import fmean
 
+import numpy as np
 from neo4j import Driver
 
 from max_float import config
 from max_float.graph import driver, party
 from max_float.graph import subgraph as sg
-from max_float.odds import group_odds
-from max_float.plan import Application, best, diluted, solve, won
+from max_float.plan import Application, best, chances, plan_worth, solve
 
 RIVERS = (
     "MATCH (r:River)-[i:IN]->(l:Lottery) "
@@ -74,82 +75,116 @@ def typical_steps(river: str, scale: str) -> list[int | None]:
 
 def against(every: Iterable[sg.Launch], counts: Counts) -> list[dict[str, object]]:
     """The launches with other parties' locked-in applications counted: n more
-    applications each, and odds of p′ = permits / (applications + n), as p′ = p ·
-    applications / (applications + n). A launch with no expected applications is
-    left as it is."""
+    applications each, and odds and fills times applications / (applications +
+    n). A launch with no expected applications is left as it is."""
     out = []
     for launch in every:
         n = counts.get((launch["river"], launch["date"]), 0)
         applications = launch["applications"]
         if n and applications:
-            odds = min(1.0, launch["odds"] * applications / (applications + n))
+            thinned = applications / (applications + n)
+            odds = min(1.0, launch["odds"] * thinned)
             launch = dict(launch) | {
                 "odds": round(odds, config.ODDS_DIGITS),
+                "fills": [fill * thinned for fill in launch.get("fills") or []],
                 "applications": applications + n,
             }
         out.append(launch)
     return out
 
 
-def at_random(odds: list[float], count: int) -> float:
-    """The odds of at least one permit from `count` launches picked at random from
-    launches with these odds: one less the mean, over every way to pick them, of the
-    chance that none wins."""
-    none = [1.0] + [0.0] * count
-    for each in odds:
-        for picked in range(count, 0, -1):
-            none[picked] += none[picked - 1] * (1 - each)
-    return 1 - none[count] / comb(len(odds), count)
+def grouped(
+    applications: Iterable[Application],
+    by_launch: Mapping[tuple[str, object], sg.Launch],
+) -> list[list[tuple[Application, sg.Launch]]]:
+    """Each application's choices in order, with their launches: an applicant's
+    choices in one lottery, as many to an application as the lottery allows."""
+    found: dict[tuple, list] = defaultdict(list)
+    for each in sorted(applications, key=lambda each: (each.applicant, each.choice)):
+        launch = by_launch[each.river, each.date]
+        slots = launch.get("choices") or config.DEFAULT_CHOICES
+        key = each.applicant, launch["lottery"], (each.choice - 1) // slots
+        found[key].append((each, launch))
+    return list(found.values())
 
 
-def compared(chosen: list[sg.Launch], every: Iterable[sg.Launch]) -> list[dict]:
-    """The odds of at least one permit with the recommended launches, with as many
-    of each river's most common launches, those with the most applications, and
-    with as many at random from its launches. `chosen` has a launch once for each
-    of the party's applications for it, and the launches it's compared with get as
-    many each as the recommended ones have on average. With them, how many
-    launches were recommended, and how many of those are among the most common.
-    First for all rivers, then for each river with launches recommended."""
-    held = Counter((launch["river"], launch["date"]) for launch in chosen)
-    by_river = defaultdict(list)
-    for launch in chosen:
-        count = held.pop((launch["river"], launch["date"]), None)
-        if count:
-            by_river[launch["river"]].append((launch, count))
-    pools = defaultdict(list)
-    for launch in every:
-        if launch["river"] in by_river:
-            pools[launch["river"]].append(launch)
-    rivers = []
-    for river, found in by_river.items():
-        pool = pools[river]
-        common = sorted(
+def chance(listed: list[list[sg.Launch]]) -> float:
+    """The chance at least one of these applications wins, each given as its
+    launches in order, with the party's applications for a launch sharing it."""
+    held = Counter(
+        (launch["river"], launch["date"]) for each in listed for launch in each
+    )
+    return plan_worth(chances(each, held).sum(axis=0) for each in listed if each)
+
+
+def compared(applications: list[Application], every: Iterable[sg.Launch]) -> list[dict]:
+    """The odds of at least one permit with the recommended applications, with
+    each application's launches on a river swapped for as many of the river's
+    most common launches, those with the most applications, and for as many at
+    random from its launches, over `config.RANDOM_PICKS` picks. With them, how
+    many launches were recommended, and how many of those are among the most
+    common. First for all rivers, then for each river with launches recommended."""
+    every = list(every)
+    by_launch = {(launch["river"], launch["date"]): launch for launch in every}
+    listed = [
+        [launch for _, launch in each] for each in grouped(applications, by_launch)
+    ]
+    names = sorted({launch["river"] for each in listed for launch in each})
+    pools = {
+        river: [launch for launch in every if launch["river"] == river]
+        for river in names
+    }
+    common = {
+        river: sorted(
             pool, key=lambda launch: (-(launch["applications"] or 0), launch["date"])
         )
-        mean = fmean(count for _, count in found)
-        most = {launch["date"] for launch in common[: len(found)]}
-        rivers.append(
+        for river, pool in pools.items()
+    }
+    rng = random.Random(0)
+
+    def swapped(pick) -> list[list[sg.Launch]]:
+        out = []
+        for each in listed:
+            counts = Counter(launch["river"] for launch in each)
+            out.append(
+                [found for river, n in counts.items() for found in pick(river, n)]
+            )
+        return out
+
+    commonly = swapped(lambda river, n: common[river][:n])
+    randomly = [
+        swapped(lambda river, n: rng.sample(pools[river], min(n, len(pools[river]))))
+        for _ in range(config.RANDOM_PICKS)
+    ]
+
+    def only(found: list[list[sg.Launch]], rivers: set[str]) -> list[list[sg.Launch]]:
+        return [
+            [launch for launch in each if launch["river"] in rivers] for each in found
+        ]
+
+    out = []
+    for river in [None, *names]:
+        rivers = set(names) if river is None else {river}
+        distinct = {
+            (launch["river"], launch["date"])
+            for each in only(listed, rivers)
+            for launch in each
+        }
+        most = {
+            (name, launch["date"])
+            for name in rivers
+            for launch in common[name][: sum(found == name for found, _ in distinct)]
+        }
+        out.append(
             {
                 "river": river,
-                "launches": len(found),
-                "in_common": sum(1 for launch, _ in found if launch["date"] in most),
-                "recommended": group_odds(
-                    won(launch, count) for launch, count in found
-                ),
-                "common": group_odds(
-                    won(launch, mean) for launch in common[: len(found)]
-                ),
-                "random": at_random([won(launch, mean) for launch in pool], len(found)),
+                "launches": len(distinct),
+                "in_common": len(distinct & most),
+                "recommended": chance(only(listed, rivers)),
+                "common": chance(only(commonly, rivers)),
+                "random": fmean(chance(only(each, rivers)) for each in randomly),
             }
         )
-    overall = {
-        "river": None,
-        "launches": sum(each["launches"] for each in rivers),
-        "in_common": sum(each["in_common"] for each in rivers),
-        "recommended": 1 - prod(1 - each["recommended"] for each in rivers),
-        "common": 1 - prod(1 - each["common"] for each in rivers),
-        "random": 1 - prod(1 - each["random"] for each in rivers),
-    }
     return [
         {
             name: round(value, config.ODDS_DIGITS)
@@ -157,7 +192,7 @@ def compared(chosen: list[sg.Launch], every: Iterable[sg.Launch]) -> list[dict]:
             else value
             for name, value in each.items()
         }
-        for each in [overall, *rivers]
+        for each in out
     ]
 
 
@@ -200,12 +235,18 @@ def history(launch: sg.Launch) -> list[dict[str, object]]:
     ]
 
 
-def row(launch: sg.Launch, application: Application, held: int, widened: bool) -> dict:
-    """An application for the page: its launch and its lottery, with the link to
-    the lottery's permit page, the typical categories by name, its history, who
-    applies for it, its place on their application, its odds as one of the
-    party's `held` for the launch, and the party's odds of winning the launch with
-    them all."""
+def row(
+    launch: sg.Launch,
+    application: Application,
+    odds: float,
+    party_odds: float,
+    widened: bool,
+) -> dict:
+    """An application's choice for the page: its launch and its lottery, with the
+    link to the lottery's permit page, the typical categories by name, its
+    history, who applies for it, its place on their application, its `odds`, the
+    chance their application wins this launch, and `party_odds`, the chance the
+    party's applications win it."""
     flow = sg.typical(launch["flow_years"])
     temperature = sg.typical(launch["temperature_years"])
     return {
@@ -215,8 +256,8 @@ def row(launch: sg.Launch, application: Application, held: int, widened: bool) -
         "lottery_url": config.RECREATION_GOV_PERMIT.format(ridb_id=launch["lottery"]),
         "date": launch["date"],
         "weekday": launch["date"].strftime("%A"),
-        "odds": round(diluted(launch, held), config.ODDS_DIGITS),
-        "party_odds": round(won(launch, held), config.ODDS_DIGITS),
+        "odds": round(odds, config.ODDS_DIGITS),
+        "party_odds": round(party_odds, config.ODDS_DIGITS),
         "flow_typical": config.FLOW_CATEGORIES[flow],
         "temperature_typical": config.TEMPERATURE_CATEGORIES[temperature],
         "widened": widened,
@@ -242,15 +283,25 @@ def rows(
     by_launch: Mapping[tuple[str, object], sg.Launch],
     widened: Mapping[str, Mapping[str, list[int]]],
 ) -> list[dict]:
-    """A row for each application, with the applications for one launch together,
-    each marked widened when its launch is in a category or on a weekday widening
-    added."""
+    """A row for each application's choice, in the order given, each with the
+    chance its application wins its launch, the chance the party's applications
+    for the launch win it, and marked widened when its launch is in a category or
+    on a weekday widening added."""
+    found = grouped(applications, by_launch)
     held = Counter((each.river, each.date) for each in applications)
+    odds, losing = {}, {}
+    for choices in found:
+        won = chances([launch for _, launch in choices], held)
+        for (each, _), drawn in zip(choices, won, strict=True):
+            odds[each] = float(drawn.mean())
+            key = each.river, each.date
+            losing[key] = losing.get(key, np.ones(1)) * (1 - drawn)
     return [
         row(
             by_launch[each.river, each.date],
             each,
-            held[each.river, each.date],
+            odds[each],
+            float(1 - losing[each.river, each.date].mean()),
             added(by_launch[each.river, each.date], widened),
         )
         for each in applications
@@ -267,9 +318,6 @@ def plan(party_: sg.Party, counts: Counts | None = None) -> dict[str, object]:
     found = sg.subgraph(party_, every)
     by_launch = {(launch["river"], launch["date"]): launch for launch in found.launches}
     applications = solve(found.launches)
-    chosen = [
-        by_launch[application.river, application.date] for application in applications
-    ]
     return {
         "launches": sorted(
             rows(applications, by_launch, found.widened),
@@ -278,7 +326,7 @@ def plan(party_: sg.Party, counts: Counts | None = None) -> dict[str, object]:
                 best(by_launch[found_row["river"], found_row["date"]]),
             ),
         ),
-        "odds": compared(chosen, every),
+        "odds": compared(applications, every),
         "widened": found.widened,
         "unavailable": found.unavailable,
     }
@@ -592,7 +640,6 @@ def frozen(stored: party.Party, counts: Counts) -> dict[str, object]:
         for each in stored.applications
         if (each.river, each.date) in by_launch
     ]
-    chosen = [by_launch[each.river, each.date] for each in applications]
     return {
         "launches": sorted(
             rows(applications, by_launch, {}),
@@ -602,7 +649,7 @@ def frozen(stored: party.Party, counts: Counts) -> dict[str, object]:
                 found_row["date"],
             ),
         ),
-        "odds": compared(chosen, every),
+        "odds": compared(applications, every),
         "widened": {},
         "unavailable": [],
     }
@@ -652,8 +699,13 @@ def own_odds(theirs: list[dict], counts: Counts) -> list[dict]:
     against as many of the most common launches and launches at random, each
     with one application."""
     every = against(launches(), counts) if counts else launches()
-    by_launch = {(launch["river"], launch["date"]): launch for launch in every}
-    return compared([by_launch[each["river"], each["date"]] for each in theirs], every)
+    return compared(
+        [
+            Application(each["applicant"], each["river"], each["date"], each["choice"])
+            for each in theirs
+        ],
+        every,
+    )
 
 
 class NothingToLock(Exception):

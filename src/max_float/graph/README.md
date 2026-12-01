@@ -67,6 +67,7 @@ erDiagram
     string name
     float applications
     float permits
+    float share
     float odds
     float odds_low
     float odds_high
@@ -79,6 +80,7 @@ erDiagram
     float[] high_f_years
     float[] low_f_years
     boolean[] freezing_years
+    float[] fills
     float[] odds_years
     string source_url
   }
@@ -121,7 +123,7 @@ erDiagram
 | River | Its `code`, three letters from `config.RIVER_CODES`, rules that differ by river, its point, and its flow categories: `flow_starts` is where each category after "not running" starts in cfs, and `flow_shares` is each category's share of lottery-season days. `overall_odds` is its overall odds in `overall_odds_season`, and `common_odds_years` its odds on its most applied-for lottery launch in each of `config.FLOW_YEARS`, the earliest of any tied, NaN for a year with none |
 | Agency, Gauge, WeatherStation | Where a river's lottery and conditions come from. `id` is the USGS site number or NOAA station ID |
 | Day | A date and its weekday |
-| Launch | A river on a date: its expected `applications` and `permits`, its `odds` and their interval, and its conditions by year. See [Conditions](#conditions). `name` is its river's code and date, which the Neo4j console shows as its caption. `active` is false once it's no longer in the data files |
+| Launch | A river on a date: its expected `applications` and `permits`, its `share`, its `odds` and their interval, its `fills` in each replayed draw, and its conditions by year. `odds_years` are each year's permits over applications times `odds` over `share`. See [Conditions](#conditions). `name` is its river's code and date, which the Neo4j console shows as its caption. `active` is false once it's no longer in the data files |
 | Party | Its `key`, the team name, and its `link`, `config.SITE` and the key, in plain text; its `minimum`, null for one; the `seed` of its noise; when its applications were `locked` in, if they are; when it was `created` and `edited`; and `ip_hash` for its first `config.IP_HASH_DAYS` days |
 | Applicant | A person in a party, with their ratings for each step on each scale and for odds, flow and temperature, -1 for a row not rated yet, and for each weekday, Monday first, null for one saved before weekdays were rated, which reads as every weekday Ideal, as a list can't hold null, when they joined, and when they were `done`, null if they've changed anything since. `party` is the party's `key_hash` |
 
