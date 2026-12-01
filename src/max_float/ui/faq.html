@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>max-float FAQ</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --surface: #fcfcfb; --page: #f4f3ef; --ink: #0b0b0b; --muted: #52514e;
+    --line: #d9d8d1; --accent: #1c5cab; --accent-soft: #cde2fb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .page { max-width: 820px; margin: auto; padding: 16px 16px 96px; }
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .top a { color: var(--ink); font-weight: 700; font-size: 20px; text-decoration: none; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 20px; }
+  h3 { font-size: 17px; margin: 26px 0 6px; }
+  h4 { font-size: 15px; margin: 22px 0 6px; }
+  a { color: var(--accent); }
+  details {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  summary {
+    cursor: pointer; list-style: none; padding: 14px 44px 14px 16px; position: relative;
+    font-size: 18px; font-weight: 650; line-height: 1.35;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: ""; position: absolute; right: 18px; top: 50%; width: 9px; height: 9px;
+    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+    transform: translateY(-70%) rotate(45deg); transition: transform 0.15s;
+  }
+  details[open] summary::after { transform: translateY(-30%) rotate(-135deg); }
+  summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 10px; }
+  .answer { padding: 0 16px 18px; }
+  .answer > :first-child { margin-top: 0; }
+  p, ul, ol { margin: 0 0 12px; }
+  li { margin-bottom: 6px; }
+  figure { margin: 16px 0; }
+  figure img {
+    display: block; width: 100%; height: auto; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff;
+  }
+  .table { overflow-x: auto; margin: 12px 0 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 650; }
+  td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font-size: 0.9em; background: #ecebe5; border-radius: 4px; padding: 1px 4px; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
+  .flow span {
+    background: var(--accent-soft); border: 1px solid #a9c8ee; border-radius: 8px;
+    padding: 6px 10px; font-size: 14px; font-weight: 600;
+  }
+  .flow i { font-style: normal; color: var(--muted); }
+  math { font-size: 1.08em; }
+  .math { overflow-x: auto; margin: 12px 0 14px; padding: 4px 0; }
+  .vars { font-size: 15px; color: var(--muted); }
+  .vars li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top"><a href="/">max-float</a></header>
+  <h1>Frequently asked questions</h1>
+
+  <details id="basics">
+    <summary>At a basic level, how does max-float work? Is this AI?</summary>
+    <div class="answer">
+      <p>Your team tells max-float which rivers you want, what water, weather and launch weekdays you like, and when each of you can't go. max-float compares every launch date's past lottery results and past conditions, then tells each person which dates to list on their application, and in what order. It picks them to give your team the best chance of winning a permit for a trip you'll enjoy.</p>
+      <p>It isn't AI. There's no chatbot and no model making guesses. It runs statistics on public data and a classic optimization algorithm, so the same team with the same settings always gets the same plan. AI did help build it: see <a href="#ai">How was AI used</a>.</p>
+    </div>
+  </details>
+
+  <details id="name">
+    <summary>Why is it called max-float?</summary>
+    <div class="answer">
+      <p>A float is a river trip. In programming, a float is a number with a decimal point, like the probability of winning a permit. max-float finds the dates that maximize that number, so your team gets the best shot at its float.</p>
+    </div>
+  </details>
+
+  <details id="settings">
+    <summary>What do the temperature, flow and weekday settings do, and why do they matter?</summary>
+    <div class="answer">
+      <p>For every launch date, max-float knows what the river was typically like on that date from 2015 to 2025: its flow, from "not running" to "extra spicy high", and its daytime highs over the trip, from "cold" to "extra hot". You rate each of those categories, and each launch weekday, as <strong>No</strong>, <strong>OK</strong>, <strong>Good</strong> or <strong>Ideal</strong>.</p>
+      <ul>
+        <li><strong>No</strong> rules out every date that's typically in that category, or launches on that weekday.</li>
+        <li><strong>OK</strong>, <strong>Good</strong> and <strong>Ideal</strong> set how much a date counts. An Ideal date is worth more to your plan than an OK one.</li>
+        <li>The <strong>priority</strong> says how much better odds, better flow, better temperatures and better weekdays matter against each other.</li>
+      </ul>
+      <p>These settings matter because the dates with the best odds often have the least appealing conditions. On the Middle Fork Salmon in 2027, the best odds are in late August, when the river is typically at its lowest. A plan based on odds alone would put your team there.</p>
+      <figure><img src="/figures/flow.png" alt="Bar chart of each 2027 Middle Fork Salmon launch date's odds, colored by typical flow. Odds are about 1 to 2 percent in June at normal or high flow, fall below 1 percent in early July, then climb to 3 to 4.7 percent in late August, when flow is typically extra low." loading="lazy"></figure>
+      <p>Typical conditions are history, not a forecast: this year's snowpack and weather decide what you'll actually get. You can set different preferences for each river, and change them until your team locks in its dates.</p>
+    </div>
+  </details>
+
+  <details id="flow-levels">
+    <summary>How are the flow levels defined? What is "spicy high"?</summary>
+    <div class="answer">
+      <p>Each river's flow is measured in cubic feet per second (cfs) at a U.S. Geological Survey gauge. max-float sorts it into seven categories, set separately for each river, because a flow that's low on one river can be high on another. A trip's category comes from the average flow over the trip.</p>
+      <p>The categories generally line up with American Whitewater's flow levels:</p>
+      <div class="table">
+        <table>
+          <thead><tr><th>max-float</th><th>American Whitewater</th></tr></thead>
+          <tbody>
+            <tr><td>not running</td><td>Well below recommended: under half the recommended minimum</td></tr>
+            <tr><td>extra low</td><td>Below Recommended</td></tr>
+            <tr><td>low</td><td>Low Runnable</td></tr>
+            <tr><td>normal</td><td>Medium Runnable</td></tr>
+            <tr><td>high</td><td>High Runnable, lower part</td></tr>
+            <tr><td>spicy high</td><td>High Runnable, upper part</td></tr>
+            <tr><td>extra spicy high</td><td>Above Recommended</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The mapping is approximate:</p>
+      <ul>
+        <li>The recommended range, from "low" to "spicy high", follows the published recommended flows for each river.</li>
+        <li>Within that range, where "low", "normal" and "high" start was adjusted where needed so that each covers a reasonable share of the season, rather than one level covering almost every day.</li>
+        <li>"Spicy high" is the top of the recommended range: it starts halfway between where "high" starts and the recommended maximum, on a ratio scale.</li>
+        <li>"Not running" starts below half the recommended minimum. At that point the river is usually too low for a practical raft trip.</li>
+      </ul>
+      <figure><img src="/figures/flows.png" alt="Ten panels, one per river, each showing the river's typical daily flow through its lottery season against colored bands for its seven flow categories, with each category's starting flow in cfs on the left." loading="lazy"></figure>
+      <p>Where each category starts, in cfs. Anything below "extra low" is "not running".</p>
+      <div class="table">
+        <table>
+          <thead><tr><th>River</th><th class="number">extra low</th><th class="number">low</th><th class="number">normal</th><th class="number">high</th><th class="number">spicy high</th><th class="number">extra spicy high</th></tr></thead>
+          <tbody>
+            <tr><td>Middle Fork Salmon</td><td class="number">350</td><td class="number">700</td><td class="number">1,500</td><td class="number">5,000</td><td class="number">7,100</td><td class="number">10,000</td></tr>
+            <tr><td>Main Salmon</td><td class="number">1,000</td><td class="number">2,000</td><td class="number">5,000</td><td class="number">12,000</td><td class="number">17,000</td><td class="number">23,000</td></tr>
+            <tr><td>Selway</td><td class="number">350</td><td class="number">700</td><td class="number">2,000</td><td class="number">10,000</td><td class="number">19,000</td><td class="number">35,000</td></tr>
+            <tr><td>Snake - Hells Canyon</td><td class="number">3,500</td><td class="number">7,000</td><td class="number">11,000</td><td class="number">20,000</td><td class="number">40,000</td><td class="number">80,000</td></tr>
+            <tr><td>Green - Gates of Lodore</td><td class="number">550</td><td class="number">1,100</td><td class="number">1,900</td><td class="number">4,000</td><td class="number">8,900</td><td class="number">20,000</td></tr>
+            <tr><td>Yampa</td><td class="number">650</td><td class="number">1,300</td><td class="number">3,000</td><td class="number">10,000</td><td class="number">16,000</td><td class="number">25,000</td></tr>
+            <tr><td>San Juan</td><td class="number">250</td><td class="number">500</td><td class="number">1,000</td><td class="number">3,000</td><td class="number">4,900</td><td class="number">8,000</td></tr>
+            <tr><td>Green - Desolation/Gray</td><td class="number">450</td><td class="number">900</td><td class="number">2,500</td><td class="number">10,000</td><td class="number">22,000</td><td class="number">50,000</td></tr>
+            <tr><td>Rio Chama</td><td class="number">100</td><td class="number">200</td><td class="number">500</td><td class="number">1,500</td><td class="number">2,100</td><td class="number">3,000</td></tr>
+            <tr><td>Salt</td><td class="number">200</td><td class="number">400</td><td class="number">1,000</td><td class="number">3,000</td><td class="number">5,500</td><td class="number">10,000</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+
+  <details id="your-name">
+    <summary>Why do I need to give my name?</summary>
+    <div class="answer">
+      <p>So your team can tell who's who. Each person's preferences, days away and applications are kept under their name, and the plan tells each person which dates to list on their own application.</p>
+      <p>max-float never checks your name against anything. Anyone with your team's link can see it, as can the developer, who looks after the database. If you'd rather stay private, use a nickname or a made-up name, as long as your team knows which one is you.</p>
+    </div>
+  </details>
+
+  <details id="data">
+    <summary>How did max-float get its historical data?</summary>
+    <div class="answer">
+      <p>All of it comes from public sources:</p>
+      <ul>
+        <li><strong>Lottery results:</strong> Recreation.gov publishes every reservation it handles, including lottery applications and permits for each launch date. max-float reads the 2019 to 2025 seasons, the years those records include applications. It counts only permits won in the lottery, not ones booked first-come or rebooked after cancellations. On the Middle Fork, about two in three permits on record weren't lottery permits.</li>
+        <li><strong>How people list their backup dates:</strong> the Forest Service's published tables of 1st, 2nd, 3rd and 4th choices for every Middle Fork and Main Salmon date in 2025.</li>
+        <li><strong>Flow:</strong> the U.S. Geological Survey's daily flow at a gauge on each river, 2015 to 2025.</li>
+        <li><strong>Temperature:</strong> NOAA's daily highs and lows at a weather station near each river, over the same years.</li>
+        <li><strong>Rules:</strong> each lottery's rules, such as how many dates one application can list, from Recreation.gov and the managing agencies.</li>
+      </ul>
+      <p>From those, max-float estimates how many applications each 2027 date will get, at the level of the most recent season, allowing for the fact that some weekdays draw far more applications than others.</p>
+    </div>
+  </details>
+
+  <details id="everyone">
+    <summary>If everyone started using max-float, wouldn't it make permit odds worse?</summary>
+    <div class="answer">
+      <p>max-float doesn't add permits, and it doesn't add applications. It moves applications from crowded dates to less popular ones. Every permit a max-float user wins is one someone else doesn't, but the effect on everyone else is small. If 10% of Middle Fork applicants used it, everyone else's odds would fall from about 1.71% to 1.68%.</p>
+      <p>The real limit is for max-float's own users: the more people use it, the more crowded the less popular dates become, and the smaller its edge. If max-float persuades people to apply who otherwise wouldn't, that lowers everyone's odds a little, as any new applicant does.</p>
+
+      <h3 id="fair">How does max-float keep date selection fair for many teams?</h3>
+      <p><strong>It counts teams that have locked in.</strong> When a team locks in, its dates count as taken for every team after it, so later teams are steered to other dates. In a simulation of 40 Middle Fork teams with identical preferences, every team ended up with about the same odds, 7.4% to 7.9%, whether it locked in first or last. Without this, the same teams got 5.6% to 6.9%.</p>
+      <figure><img src="/figures/lockin.png" alt="Line chart of each of 40 Middle Fork teams' chance of a permit by the order it locked in. Counting teams locked in before gives every team about 7.4 to 7.9 percent. Not counting them gives 5.6 to 6.9 percent, varying from team to team." loading="lazy"></figure>
+      <p><strong>It nudges each team a little differently.</strong> Many dates are almost equally good. Each team gets its own small, fixed tiebreaker, so teams that want the same things don't all pick the same dates. This matters most when teams plan at the same time, such as on the day applications open, before anyone has locked in. With 40 identical teams planning at once, the nudge spread them from 7 dates to 17, and raised each team's chance of a permit from 5.0% to 6.0%.</p>
+      <figure><img src="/figures/nudge.png" alt="Two bar charts of where 40 identical Middle Fork teams planning at once apply. Without the nudge, their applications land on 7 dates, with up to 160 on one. With the nudge, they spread over 17 dates, with at most 91 on one." loading="lazy"></figure>
+      <p><strong>Nobody sees who applied where.</strong> Teams see only how many other teams are locked in for a river or a date.</p>
+
+      <h3 id="how-many">About how many users would it take before max-float stops helping?</h3>
+      <p>To find out, each river's 2027 lottery was replayed 150 times, with a growing share of its applicants switched to max-float. Each river's numbers below are its applications at the level of the most recent season, 2025. max-float's edge is how many times better its users' odds are than everyone else's.</p>
+      <figure><img src="/figures/crowd.png" alt="Line chart of max-float's edge against the share of a river's applicants using it. Every river starts between about 1.2 and 2.5 times better and declines. The Salt falls below 1 at about 13 percent of applicants and the Middle Fork Salmon at about 28 percent. Most other rivers stay slightly above 1 even at 80 percent." loading="lazy"></figure>
+      <div class="table">
+        <table>
+          <thead><tr><th>River</th><th class="number">Applications</th><th class="number">Stops helping at about</th></tr></thead>
+          <tbody>
+            <tr><td>Salt</td><td class="number">2,870</td><td class="number">400 users (13%)</td></tr>
+            <tr><td>Middle Fork Salmon</td><td class="number">19,700</td><td class="number">5,600 users (28%)</td></tr>
+            <tr><td>Yampa</td><td class="number">6,640</td><td class="number">3,700 users (56%)</td></tr>
+            <tr><td>Rio Chama</td><td class="number">7,200</td><td class="number">4,900 users (68%)</td></tr>
+            <tr><td>Main Salmon</td><td class="number">18,090</td><td class="number">still ahead at 80%</td></tr>
+            <tr><td>Green - Gates of Lodore</td><td class="number">11,270</td><td class="number">still ahead at 80%</td></tr>
+            <tr><td>San Juan</td><td class="number">11,250</td><td class="number">still ahead at 80%</td></tr>
+            <tr><td>Green - Desolation/Gray</td><td class="number">10,620</td><td class="number">still ahead at 80%</td></tr>
+            <tr><td>Selway</td><td class="number">9,390</td><td class="number">still ahead at 80%</td></tr>
+            <tr><td>Snake - Hells Canyon</td><td class="number">7,610</td><td class="number">still ahead at 80%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The Salt and the Middle Fork tip first because many of their less popular dates are typically too low to run, so max-float users squeeze into fewer dates. These are rough figures that lean toward max-float's worst case:</p>
+      <ul>
+        <li>Every simulated user had the same preferences, any date with typical flow of "low" or above, and nothing else. Real teams want different things, which spreads them out.</li>
+        <li>Each simulated user is someone who would have applied anyway.</li>
+        <li>Each person counts once on each river they apply for.</li>
+        <li>The replays are random, so running them again moves these numbers by a few points.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details id="dinosaur">
+    <summary>Why are the Yampa and Gates of Lodore special?</summary>
+    <div class="answer">
+      <p>Both run through Dinosaur National Monument, and the National Park Service gives out their permits in one lottery. One application lists up to four dates, which can be on either river, so you have to decide how many go to each. max-float asks you for that split, then picks the best dates on each river.</p>
+      <p>The rivers are very different bets:</p>
+      <ul>
+        <li><strong>The Yampa</strong> runs largely free of dams, so its lottery season follows the snowmelt and ends in mid-July. At the 2025 level it draws about 6,600 applications for about 52 lottery permits.</li>
+        <li><strong>The Green through the Gates of Lodore</strong> is fed by Flaming Gorge Dam and runs all summer, into mid-September. It draws about 11,300 applications for about 208 lottery permits.</li>
+      </ul>
+      <figure><img src="/figures/dinosaur.png" alt="Line chart of each 2027 launch date's odds on the Gates of Lodore and the Yampa. The Yampa's odds are mostly under half a percent through its season, which ends in mid-July. The Gates of Lodore's rise from under half a percent in May to about 2 to 2.8 percent in late August." loading="lazy"></figure>
+      <p>They're also a puzzle for the data. Recreation.gov's records show the date of each application, but not which river it was for. max-float splits them with a statistical model, which learns each river's demand from the dates only one river runs. It splits permits by trip length: trips of five nights or more are Yampa trips. So treat each river's application counts as good estimates, not exact ones.</p>
+    </div>
+  </details>
+
+  <details id="statistics">
+    <summary>At a technical level, how do the statistics and algorithms work?</summary>
+    <div class="answer">
+      <p>Three steps: forecast each date's demand, replay each lottery to get honest odds, then optimize the team's applications against those replays.</p>
+
+      <h4>1. Forecasting demand</h4>
+      <p>Recreation.gov's records give first-choice applications and permits for each launch date. Some weekdays draw far more applications than others, so max-float fits a multiplicative weekday factor for each river, with a level for each week of each season so that a Monday spike isn't read as a seasonal change. Past seasons are aligned by day of the season, with the weekday factor removed, and each is scaled to the most recent season's level:</p>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mover accent="true"><mi>a</mi><mo>&#x0005E;</mo></mover><mi>d</mi></msub><mo>&#x0003D;</mo><msub><mi>w</mi><mrow><mi>k</mi><mo stretchy="false">&#x00028;</mo><mi>d</mi><mo stretchy="false">&#x00029;</mo></mrow></msub><mo>&#x000B7;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mo stretchy="false">&#x0007C;</mo><msub><mi>Y</mi><mi>d</mi></msub><mo stretchy="false">&#x0007C;</mo></mrow></mfrac><munder><mo>&#x02211;</mo><mrow><mi>y</mi><mo>&#x02208;</mo><msub><mi>Y</mi><mi>d</mi></msub></mrow></munder><mfrac><mrow><msub><mi>a</mi><mrow><mi>y</mi><mo>&#x0002C;</mo><mi>d</mi></mrow></msub></mrow><mrow><msub><mi>w</mi><mrow><mi>k</mi><mo stretchy="false">&#x00028;</mo><msub><mi>d</mi><mi>y</mi></msub><mo stretchy="false">&#x00029;</mo></mrow></msub></mrow></mfrac><mo>&#x000B7;</mo><mfrac><mrow><msub><mover><mi>a</mi><mo stretchy="true">&#x000AF;</mo></mover><mrow><msup><mi>y</mi><mo>&#x0002A;</mo></msup></mrow></msub></mrow><mrow><msub><mover><mi>a</mi><mo stretchy="true">&#x000AF;</mo></mover><mi>y</mi></msub></mrow></mfrac></mrow></math></div>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mover accent="true"><mi>n</mi><mo>&#x0005E;</mo></mover><mi>d</mi></msub><mo>&#x0003D;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mo stretchy="false">&#x0007C;</mo><msub><mi>Y</mi><mi>d</mi></msub><mo stretchy="false">&#x0007C;</mo></mrow></mfrac><munder><mo>&#x02211;</mo><mrow><mi>y</mi><mo>&#x02208;</mo><msub><mi>Y</mi><mi>d</mi></msub></mrow></munder><msub><mi>n</mi><mrow><mi>y</mi><mo>&#x0002C;</mo><mi>d</mi></mrow></msub><mo>&#x000B7;</mo><mfrac><mrow><msub><mover><mi>n</mi><mo stretchy="true">&#x000AF;</mo></mover><mrow><msup><mi>y</mi><mo>&#x0002A;</mo></msup></mrow></msub></mrow><mrow><msub><mover><mi>n</mi><mo stretchy="true">&#x000AF;</mo></mover><mi>y</mi></msub></mrow></mfrac></mrow></math></div>
+      <ul class="vars">
+        <li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mover accent="true"><mi>a</mi><mo>&#x0005E;</mo></mover><mi>d</mi></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mover accent="true"><mi>n</mi><mo>&#x0005E;</mo></mover><mi>d</mi></msub></mrow></math>: the expected first-choice applications and lottery permits for 2027 launch date <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math>.</li>
+        <li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>Y</mi><mi>d</mi></msub></mrow></math>: the past seasons with a lottery launch on <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math>'s day of the season, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>d</mi><mi>y</mi></msub></mrow></math> that day in season <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>y</mi></mrow></math>.</li>
+        <li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>a</mi><mrow><mi>y</mi><mo>&#x0002C;</mo><mi>d</mi></mrow></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>n</mi><mrow><mi>y</mi><mo>&#x0002C;</mo><mi>d</mi></mrow></msub></mrow></math>: applications and permits that day.</li>
+        <li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>w</mi><mi>k</mi></msub></mrow></math>: weekday <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>k</mi></mrow></math>'s factor, averaging 1, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>k</mi><mo stretchy="false">&#x00028;</mo><mi>d</mi><mo stretchy="false">&#x00029;</mo></mrow></math> the weekday of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math>.</li>
+        <li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mover><mi>a</mi><mo stretchy="true">&#x000AF;</mo></mover><mi>y</mi></msub></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mover><mi>n</mi><mo stretchy="true">&#x000AF;</mo></mover><mi>y</mi></msub></mrow></math>: season <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>y</mi></mrow></math>'s mean weekday-adjusted applications and permits per launch, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>y</mi><mo>&#x0002A;</mo></msup></mrow></math> the most recent season.</li>
+      </ul>
+      <p>Permits are lottery permits only: those ordered between the application deadline and each lottery's release of unclaimed permits. A 90% bootstrap interval comes from resampling each date's past seasons.</p>
+
+      <h4>2. Replaying the lottery</h4>
+      <p>A lottery shuffles every application into one line, and each takes its first choice with a permit left. So an application's four choices share one place in line. They aren't four independent tickets, and treating them as tickets overstated odds about 2.5 times.</p>
+      <p>Recreation.gov's data has no backup choices, so max-float learns how people list them from the Forest Service's 2025 tables of 1st to 4th choices. It's a mixture of two habits. A share <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003C9;</mi></mrow></math> of applicants step: each backup is <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>s</mi></mrow></math> days from the choice before it, with probability</p>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>P</mi><mo stretchy="false">&#x00028;</mo><mi>s</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0221D;</mo><mrow><mo stretchy="true" fence="true" form="prefix">&#x0007B;</mo><mtable><mtr><mtd columnalign="left"><mi>&#x003D5;</mi><mspace width="0.167em" /><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x02212;</mo><mi>&#x003C1;</mi><mo stretchy="false">&#x00029;</mo><mspace width="0.167em" /><msup><mi>&#x003C1;</mi><mrow><mspace width="0.167em" /><mi>s</mi><mo>&#x02212;</mo><mn>1</mn></mrow></msup></mtd><mtd columnalign="left"><mi>s</mi><mo>&#x02265;</mo><mn>1</mn></mtd></mtr><mtr><mtd columnalign="left"><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x02212;</mo><mi>&#x003D5;</mi><mo stretchy="false">&#x00029;</mo><mspace width="0.167em" /><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x02212;</mo><mi>&#x003C1;</mi><mo stretchy="false">&#x00029;</mo><mspace width="0.167em" /><msup><mi>&#x003C1;</mi><mrow><mspace width="0.167em" /><mo stretchy="false">&#x0007C;</mo><mi>s</mi><mo stretchy="false">&#x0007C;</mo><mo>&#x02212;</mo><mn>1</mn></mrow></msup></mtd><mtd columnalign="left"><mi>s</mi><mo>&#x02264;</mo><mo>&#x02212;</mo><mn>1</mn></mtd></mtr></mtable></mrow></mrow></math></div>
+      <p>out to two weeks. The rest choose their <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>r</mi></mrow></math>th choice on date <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math> with probability proportional to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msubsup><mover accent="true"><mi>a</mi><mo>&#x0005E;</mo></mover><mi>d</mi><mrow><mspace width="0.167em" /><msub><mi>&#x003BB;</mi><mi>r</mi></msub></mrow></msubsup></mrow></math>, a flattened version of first-choice demand. The fit gives <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003C9;</mi><mo>&#x0003D;</mo><mn>0.7</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003D5;</mi><mo>&#x0003D;</mo><mn>0.9</mn></mrow></math>, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003C1;</mi><mo>&#x0003D;</mo><mn>0.1</mn></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003BB;</mi><mo>&#x0003D;</mo><mo stretchy="false">&#x00028;</mo><mn>0.9</mn><mo>&#x0002C;</mo><mn>0.55</mn><mo>&#x0002C;</mo><mn>0.3</mn><mo stretchy="false">&#x00029;</mo></mrow></math> for the 2nd to 4th choices: most backups are the next day. Fitted on one river and tested on the other, the model puts 9% of backups on the wrong date, against 16% for assuming backups land where first choices do.</p>
+      <p>For each river, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>R</mi><mo>&#x0003D;</mo><mn>200</mn></mrow></math> Monte Carlo draws each build a synthetic field of applications like the expected one, shuffle it, and hand out the permits. A date's <strong>fill</strong> in draw <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>r</mi></mrow></math> is how far down the line its last permit goes, and its odds are its mean fill:</p>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msubsup><mi>F</mi><mi>d</mi><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msubsup><mo>&#x0003D;</mo><mfrac><mrow><mtext>place&#x000A0;of&#x000A0;the&#x000A0;application&#x000A0;taking&#x000A0;</mtext><mi>d</mi><mtext>'s&#x000A0;last&#x000A0;permit</mtext></mrow><mrow><msup><mi>N</mi><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msup></mrow></mfrac></mrow></math></div>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>p</mi><mi>d</mi></msub><mo>&#x0003D;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>R</mi></mrow></mfrac><munderover><mo>&#x02211;</mo><mrow><mi>r</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>R</mi></mrow></munderover><msubsup><mi>F</mi><mi>d</mi><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msubsup></mrow></math></div>
+      <p>where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msup><mi>N</mi><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msup></mrow></math> is the number of applications in draw <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>r</mi></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msubsup><mi>F</mi><mi>d</mi><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msubsup><mo>&#x0003D;</mo><mn>1</mn></mrow></math> if <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math> never runs out. An application with choices <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>C</mi></mrow></math> wins if its place comes before the latest fill among them. A team's applications <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>C</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>C</mi><mi>m</mi></msub></mrow></math> each have their own place in line, but share the same draws, which keeps the correlation between them:</p>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>P</mi><mo stretchy="false">&#x00028;</mo><mtext>win</mtext><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>R</mi></mrow></mfrac><munder><mo>&#x02211;</mo><mrow><mi>r</mi></mrow></munder><msub><mo>max</mo><mrow><mi>c</mi><mo>&#x02208;</mo><mi>C</mi></mrow></msub><msubsup><mi>F</mi><mi>c</mi><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msubsup></mrow></math></div>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>P</mi><mo stretchy="false">&#x00028;</mo><mtext>team&#x000A0;wins</mtext><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mn>1</mn><mo>&#x02212;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>R</mi></mrow></mfrac><munder><mo>&#x02211;</mo><mrow><mi>r</mi></mrow></munder><munderover><mo>&#x0220F;</mo><mrow><mi>i</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>m</mi></mrow></munderover><mo stretchy="true" fence="true" minsize="1.623em" maxsize="1.623em">(</mo><mn>1</mn><mo>&#x02212;</mo><msub><mo>max</mo><mrow><mi>c</mi><mo>&#x02208;</mo><msub><mi>C</mi><mi>i</mi></msub></mrow></msub><msubsup><mi>F</mi><mi>c</mi><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msubsup><mo stretchy="true" fence="true" minsize="1.623em" maxsize="1.623em">)</mo></mrow></math></div>
+      <figure><img src="/figures/fill.png" alt="Diagram of one replay of the 2027 Middle Fork draw for three dates. July 7's last permit goes at about 0.6 percent of the line, August 4's at about 2.4 percent and August 28's at about 4.5 percent. Four applications each list July 7, August 4 and August 28 in that order. A, near the front, wins July 7. B wins August 4. C wins August 28. D, after all three have run out, gets nothing." loading="lazy"></figure>
+      <figure><img src="/figures/tickets.png" alt="Bar chart comparing one application's odds with four choices counted as separate tickets and with the draw replayed. Four consecutive July dates go from 4.2 percent to 1.0 percent; four late August dates from 45.7 percent to 5.6 percent." loading="lazy"></figure>
+
+      <h4>3. Choosing the dates</h4>
+      <p>Each rating becomes a share of its set, its rating over the set's total. A date's matches compare its past conditions with those shares:</p>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>f</mi><mi>d</mi></msub><mo>&#x0003D;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mo stretchy="false">&#x0007C;</mo><mi>Y</mi><mo stretchy="false">&#x0007C;</mo></mrow></mfrac><munder><mo>&#x02211;</mo><mrow><mi>y</mi><mo>&#x02208;</mo><mi>Y</mi></mrow></munder><mfrac><mrow><msub><mi>s</mi><mi>F</mi></msub><mo stretchy="false">&#x00028;</mo><msub><mi>c</mi><mrow><mi>y</mi><mo>&#x0002C;</mo><mi>d</mi></mrow></msub><mo stretchy="false">&#x00029;</mo></mrow><mrow><msub><mo>max</mo><mi>c</mi></msub><msub><mi>s</mi><mi>F</mi></msub><mo stretchy="false">&#x00028;</mo><mi>c</mi><mo stretchy="false">&#x00029;</mo></mrow></mfrac></mrow></math></div>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>S</mi><mi>d</mi></msub><mo>&#x0003D;</mo><msubsup><mi>p</mi><mi>d</mi><mrow><mspace width="0.167em" /><msub><mi>&#x003C0;</mi><mi>O</mi></msub></mrow></msubsup><mspace width="0.167em" /><msubsup><mi>f</mi><mi>d</mi><mrow><mspace width="0.167em" /><msub><mi>&#x003C0;</mi><mi>F</mi></msub></mrow></msubsup><mspace width="0.167em" /><msubsup><mi>t</mi><mi>d</mi><mrow><mspace width="0.167em" /><msub><mi>&#x003C0;</mi><mi>T</mi></msub></mrow></msubsup><mspace width="0.167em" /><msubsup><mi>q</mi><mi>d</mi><mrow><mspace width="0.167em" /><msub><mi>&#x003C0;</mi><mi>W</mi></msub></mrow></msubsup></mrow></math></div>
+      <ul class="vars">
+        <li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>f</mi><mi>d</mi></msub></mrow></math>: the flow match, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>c</mi><mrow><mi>y</mi><mo>&#x0002C;</mo><mi>d</mi></mrow></msub></mrow></math> is date <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math>'s flow category in year <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>y</mi></mrow></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>s</mi><mi>F</mi></msub><mo stretchy="false">&#x00028;</mo><mi>c</mi><mo stretchy="false">&#x00029;</mo></mrow></math> that category's share. A year in a category rated No, or with no reading, counts 0.</li>
+        <li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>t</mi><mi>d</mi></msub></mrow></math>: the temperature match, worked out the same way, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>q</mi><mi>d</mi></msub></mrow></math> the weekday match, the share of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math>'s weekday over the largest weekday share.</li>
+        <li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>&#x003C0;</mi><mi>O</mi></msub><mo>&#x0002C;</mo><msub><mi>&#x003C0;</mi><mi>F</mi></msub><mo>&#x0002C;</mo><msub><mi>&#x003C0;</mi><mi>T</mi></msub><mo>&#x0002C;</mo><msub><mi>&#x003C0;</mi><mi>W</mi></msub></mrow></math>: the priority's shares for odds, flow, temperature and weekday, adding up to 1.</li>
+        <li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>S</mi><mi>d</mi></msub></mrow></math>: the date's score, a weighted geometric mean. Its weights don't depend on units, and with all four equal it ranks dates by the chance of a permit in matching conditions.</li>
+      </ul>
+      <p>The plan is a <strong>min-cost flow</strong>. A min-cost flow problem moves units of "flow" through a network of nodes and edges, from one start node, the <strong>source</strong>, to one end node, the <strong>sink</strong>, at the least total cost. Each edge has a capacity, the most units it can carry, and a cost per unit. Here, each unit of flow is one choice on one application:</p>
+      <div class="flow">
+        <span>source</span><i>→</i><span>application</span><i>→</i><span>date</span><i>→</i><span>place</span><i>→</i><span>river</span><i>→</i><span>sink</span>
+      </div>
+      <ul>
+        <li><strong>source → application:</strong> one edge for each applicant's application, carrying as many units as it can list choices.</li>
+        <li><strong>application → date:</strong> one unit, only where the applicant is free for the trip and the date passes the team's No ratings.</li>
+        <li><strong>date → place:</strong> a date's 1st, 2nd, 3rd… application from the team, each its own node with one unit and its own cost.</li>
+        <li><strong>river → sink:</strong> the river's share of the team's applications.</li>
+      </ul>
+      <p>A team's applications for one date share its permits, so each place is worth less than the one before. With <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>k</mi></mrow></math> of the team's applications on date <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math>:</p>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>v</mi><mi>d</mi></msub><mo stretchy="false">&#x00028;</mo><mi>k</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mo stretchy="true" fence="true" minsize="1.623em" maxsize="1.623em">[</mo><mn>1</mn><mo>&#x02212;</mo><mo stretchy="true" fence="true" minsize="1.623em" maxsize="1.623em">(</mo><mn>1</mn><mo>&#x02212;</mo><msub><mi>p</mi><mi>d</mi></msub><mfrac><mrow><msub><mover accent="true"><mi>a</mi><mo>&#x0005E;</mo></mover><mi>d</mi></msub></mrow><mrow><msub><mover accent="true"><mi>a</mi><mo>&#x0005E;</mo></mover><mi>d</mi></msub><mo>&#x0002B;</mo><mi>k</mi><mo>&#x02212;</mo><mn>1</mn></mrow></mfrac><mspace width="0.167em" /><msub><mi>&#x003BD;</mi><mi>d</mi></msub><msup><mo stretchy="true" fence="true" minsize="1.623em" maxsize="1.623em">)</mo><mrow><mi>k</mi></mrow></msup><mo stretchy="true" fence="true" minsize="1.623em" maxsize="1.623em">]</mo><mspace width="0.167em" /><msubsup><mi>f</mi><mi>d</mi><mrow><mspace width="0.167em" /><msub><mi>&#x003C0;</mi><mi>F</mi></msub><mo>&#x0002F;</mo><msub><mi>&#x003C0;</mi><mi>O</mi></msub></mrow></msubsup><mspace width="0.167em" /><msubsup><mi>t</mi><mi>d</mi><mrow><mspace width="0.167em" /><msub><mi>&#x003C0;</mi><mi>T</mi></msub><mo>&#x0002F;</mo><msub><mi>&#x003C0;</mi><mi>O</mi></msub></mrow></msubsup><mspace width="0.167em" /><msubsup><mi>q</mi><mi>d</mi><mrow><mspace width="0.167em" /><msub><mi>&#x003C0;</mi><mi>W</mi></msub><mo>&#x0002F;</mo><msub><mi>&#x003C0;</mi><mi>O</mi></msub></mrow></msubsup></mrow></math></div>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>c</mi><mi>d</mi></msub><mo stretchy="false">&#x00028;</mo><mi>k</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mi>log</mi><mo stretchy="true" fence="true" minsize="1.2em" maxsize="1.2em">(</mo><mn>1</mn><mo>&#x02212;</mo><msub><mi>v</mi><mi>d</mi></msub><mo stretchy="false">&#x00028;</mo><mi>k</mi><mo stretchy="false">&#x00029;</mo><mo stretchy="true" fence="true" minsize="1.2em" maxsize="1.2em">)</mo><mo>&#x02212;</mo><mi>log</mi><mo stretchy="true" fence="true" minsize="1.2em" maxsize="1.2em">(</mo><mn>1</mn><mo>&#x02212;</mo><msub><mi>v</mi><mi>d</mi></msub><mo stretchy="false">&#x00028;</mo><mi>k</mi><mo>&#x02212;</mo><mn>1</mn><mo stretchy="false">&#x00029;</mo><mo stretchy="true" fence="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow></math></div>
+      <p>where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>v</mi><mi>d</mi></msub><mo stretchy="false">&#x00028;</mo><mi>k</mi><mo stretchy="false">&#x00029;</mo></mrow></math> is what <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>k</mi></mrow></math> applications on <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math> are worth, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>&#x003BD;</mi><mi>d</mi></msub></mrow></math> is the team's nudge for <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>c</mi><mi>d</mi></msub><mo stretchy="false">&#x00028;</mo><mi>k</mi><mo stretchy="false">&#x00029;</mo><mo>&#x02264;</mo><mn>0</mn></mrow></math> is the cost of the <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>k</mi></mrow></math>th place. Each cost is never lower than the one before, so the cheapest flow fills a date's places in order, and the cheapest maximum flow is the exact solution of</p>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mo>max</mo><mrow><mi>k</mi></mrow></msub><mspace width="0.278em" /><mn>1</mn><mo>&#x02212;</mo><munder><mo>&#x0220F;</mo><mrow><mi>d</mi></mrow></munder><mo stretchy="true" fence="true" minsize="1.2em" maxsize="1.2em">(</mo><mn>1</mn><mo>&#x02212;</mo><msub><mi>v</mi><mi>d</mi></msub><mo stretchy="false">&#x00028;</mo><msub><mi>k</mi><mi>d</mi></msub><mo stretchy="false">&#x00029;</mo><mo stretchy="true" fence="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow></math></div>
+      <p>over every way of filling the applications that the rules allow. It's solved in milliseconds, twice: first to set each river's share of applications, then at each river's own priority with that share fixed, so a river's preferences change which dates it gets, never how many.</p>
+      <p><strong>Why not a greedy algorithm?</strong> Greedy is the obvious alternative, so the flow has to earn its place: let each person, one after another, take the best dates still worth taking. It's simple and fast, but its answer depends on who goes first. Say Ana is free on June 1 and June 5, Ben only on June 1, June 1 is a little better, and each lists one date. If Ana picks first, Ana takes June 1. Then Ben's only option is June 1 too, so their two applications split one date's permits while June 5 goes unused. The flow puts Ana on June 5 and Ben on June 1. Whether piling a team onto one date beats spreading it out depends on the numbers, and the flow weighs that exactly, for everyone at once.</p>
+      <p><strong>Why a hybrid.</strong> The flow is exact for a simplified model in which each choice is its own ticket. The replays are exact about the lottery, but searching every combination of dates against them is slow. So max-float uses each for what it does best. The flow finds a strong, consistent set of dates for the whole team in milliseconds. The replays then fix what the flow can't see:</p>
+      <ol>
+        <li><strong>Rank order.</strong> In each draw, an application wins the first of its dates still open when its turn comes, so listing them most valuable first is never worse. That alone raised the chance of a permit in conditions the team likes by 12.7%.</li>
+        <li><strong>One sweep of swaps.</strong> Each choice may be swapped for another date on the same river if that raises the plan's value over the replayed draws:</li>
+      </ol>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>W</mi><mo>&#x0003D;</mo><mn>1</mn><mo>&#x02212;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>R</mi></mrow></mfrac><munder><mo>&#x02211;</mo><mrow><mi>r</mi></mrow></munder><munder><mo>&#x0220F;</mo><mrow><mi>i</mi></mrow></munder><mo stretchy="true" fence="true" minsize="1.623em" maxsize="1.623em">(</mo><mn>1</mn><mo>&#x02212;</mo><munder><mo>&#x02211;</mo><mrow><mi>j</mi></mrow></munder><msubsup><mi>g</mi><mrow><mi>i</mi><mi>j</mi></mrow><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msubsup><mspace width="0.167em" /><msub><mi>m</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo stretchy="true" fence="true" minsize="1.623em" maxsize="1.623em">)</mo></mrow></math></div>
+      <div class="math"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msubsup><mi>g</mi><mrow><mi>i</mi><mi>j</mi></mrow><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msubsup><mo>&#x0003D;</mo><mo>max</mo><mo stretchy="true" fence="true" minsize="1.623em" maxsize="1.623em">(</mo><mn>0</mn><mo>&#x0002C;</mo><mspace width="0.278em" /><msubsup><mi>F</mi><mrow><msub><mi>c</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub></mrow><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msubsup><mo>&#x02212;</mo><msub><mo>max</mo><mrow><mi>l</mi><mo>&#x0003C;</mo><mi>j</mi></mrow></msub><msubsup><mi>F</mi><mrow><msub><mi>c</mi><mrow><mi>i</mi><mi>l</mi></mrow></msub></mrow><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msubsup><mo stretchy="true" fence="true" minsize="1.623em" maxsize="1.623em">)</mo></mrow></math></div>
+      <p>where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>c</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub></mrow></math> is application <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>i</mi></mrow></math>'s <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>j</mi></mrow></math>th choice, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msubsup><mi>g</mi><mrow><mi>i</mi><mi>j</mi></mrow><mrow><mo stretchy="false">&#x00028;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo></mrow></msubsup></mrow></math> the chance it wins that choice in draw <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>r</mi></mrow></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>m</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>&#x0003D;</mo><msup><mi>f</mi><mrow><msub><mi>&#x003C0;</mi><mi>F</mi></msub><mo>&#x0002F;</mo><msub><mi>&#x003C0;</mi><mi>O</mi></msub></mrow></msup><msup><mi>t</mi><mrow><msub><mi>&#x003C0;</mi><mi>T</mi></msub><mo>&#x0002F;</mo><msub><mi>&#x003C0;</mi><mi>O</mi></msub></mrow></msup><msup><mi>q</mi><mrow><msub><mi>&#x003C0;</mi><mi>W</mi></msub><mo>&#x0002F;</mo><msub><mi>&#x003C0;</mi><mi>O</mi></msub></mrow></msup><mi>&#x003BD;</mi></mrow></math> what winning it is worth. With all four priorities equal, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>W</mi></mrow></math> is the chance of at least one permit in matching conditions.</p>
+      <p>Over 114 simulated teams, the two together raised the chance of at least one permit by 8% and of one in liked conditions by 16%. A full search against the replays, tried on seven rivers, gained about the same at five times the run time, up to 8 seconds for a team of six. More sweeps added almost nothing at three times the cost. The hybrid keeps nearly all the gain and still updates a plan within a second of any change.</p>
+      <p>Here is one made-up person's application at each step. Each bar is split by the date the application wins, darker for dates the person likes more. The flow lists June 12 first for its odds, so the application most likely wins a date the person likes less. Reordering puts June 26, the favorite, first: the chance of a permit stays at 1.8%, but more of it is on liked dates. The swap replaces June 11, which runs out at about the same point in the line as June 12 and so adds little, with June 4, which lasts longer: the chance rises to 2.2%.</p>
+      <figure><img src="/figures/polish.png" alt="Three stacked bars for one application's four Middle Fork choices, split by the date it wins and shaded by how much the person likes each date. The flow's picks, best odds first: 1.8 percent, almost all on June 12, a less-liked date. Most-liked date first: still 1.8 percent, now led by June 26, the favorite. Then one swap, June 11 for June 4: 2.2 percent." loading="lazy"></figure>
+      <p>The settings change the plan a lot. Here is one person's Middle Fork application at four settings:</p>
+      <figure><img src="/figures/settings.png" alt="Chart of which four Middle Fork dates one application lists at four settings, below a bar chart of each date's odds. Odds only picks late August and early September, when odds are highest and water lowest. Runnable water with all four priorities even picks late May and June. Warm weather first picks four days in mid-August. Fridays and Saturdays only picks three dates from late May to mid-June and one in mid-August." loading="lazy"></figure>
+
+      <h4>Fairness and fallbacks</h4>
+      <ul>
+        <li><strong>Locked-in teams:</strong> other teams' locked-in applications thin a date's odds and every fill, <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>p</mi><mi>d</mi></msub><mo>&#x02190;</mo><msub><mi>p</mi><mi>d</mi></msub><mo>&#x000B7;</mo><msub><mover accent="true"><mi>a</mi><mo>&#x0005E;</mo></mover><mi>d</mi></msub><mo>&#x0002F;</mo><mo stretchy="false">&#x00028;</mo><msub><mover accent="true"><mi>a</mi><mo>&#x0005E;</mo></mover><mi>d</mi></msub><mo>&#x0002B;</mo><msub><mi>n</mi><mi>d</mi></msub><mo stretchy="false">&#x00029;</mo></mrow></math>, where <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>n</mi><mi>d</mi></msub></mrow></math> is how many of their applications list <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>d</mi></mrow></math>.</li>
+        <li><strong>The nudge:</strong> <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>&#x003BD;</mi><mi>d</mi></msub><mo>&#x0003D;</mo><mn>1</mn><mo>&#x0002B;</mo><mi>&#x003C3;</mi><msub><mi>u</mi><mi>d</mi></msub></mrow></math>, with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>u</mi><mi>d</mi></msub></mrow></math> uniform on <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">[</mo><mrow><mo>&#x02212;</mo><mn>1</mn></mrow><mo>&#x0002C;</mo><mn>1</mn><mo stretchy="false">]</mo></mrow></math> and fixed by the team's seed. Its size <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>&#x003C3;</mi></mrow></math> falls from 0.2 for typical preferences to 0.01 for unusual ones, which are already spread out.</li>
+        <li><strong>Widening:</strong> if a team's No ratings leave fewer dates than an application can list, the plan adds the nearest categories and weekdays until there are enough, and marks the dates it took because of them.</li>
+      </ul>
+      <p>The main assumptions: the 2027 crowd looks like the latest season's; the backup habits come from two rivers in one year; and the Dinosaur split is a model estimate.</p>
+    </div>
+  </details>
+
+  <details id="backend">
+    <summary>At a technical level, how does the backend work?</summary>
+    <div class="answer">
+      <div class="flow">
+        <span>Recreation.gov · USGS · NOAA · Forest Service</span><i>→</i>
+        <span>ingest</span><i>→</i>
+        <span>Neo4j graph</span><i>→</i>
+        <span>rivers · launches · plan</span><i>→</i>
+        <span>page · JSON API</span>
+      </div>
+      <ul>
+        <li><strong>One core, thin adapters.</strong> Three functions do all the work: <code>rivers</code>, <code>launches</code> and <code>plan</code>. One FastAPI service serves the page and a JSON API, both thin layers over the same functions with no logic of their own. An MCP server for AI agents comes next, on the same core. One vocabulary, from launch to team name, means the same thing in the page, the code, the API and the graph.</li>
+        <li><strong>Ingest.</strong> The pipeline streams Recreation.gov's yearly reservation archives, about 500 MB each, and pulls USGS flows and NOAA weather. It cleans them, splits the Dinosaur lottery, forecasts demand and runs 200 replays per river, writing plain CSVs. A loader writes the public graph to Neo4j in one transaction. Every statement merges on a key, so reloading is safe, and dates that drop out are retired, never deleted, which keeps teams' applications intact.</li>
+        <li><strong>The graph.</strong> Neo4j AuraDB holds a public half, with lotteries, rivers, launch dates and their stations, each traced to a source URL, and a team half, with teams, applicants, days away, preferences and applications. The public half is about 1,100 nodes, which leaves room for about 2,000 teams on the free tier.</li>
+        <li><strong>Each request.</strong> A team's view of the data is built in memory for each call: the dates its preferences and availability leave. The min-cost flow is solved with networkx using integer-scaled costs. The replay scoring is vectorized with NumPy. Nothing a team does changes the public graph. The team's latest plan is saved with it, but only locked-in plans count in other teams' odds.</li>
+        <li><strong>No accounts, still private.</strong> A team's address is three words, an adjective, a color and an animal, out of about 15.7 million. The graph matches teams by an HMAC-SHA256 hash of their name. Every database value is passed as a parameter, and one module is the only code that touches team data. New teams are limited to three a week per address, counted by an HMAC of the IP address that's erased after seven days.</li>
+        <li><strong>The page.</strong> One HTML file of plain JavaScript and CSS, with no framework and no build step. Each tab saves itself two seconds after an edit and when it closes, re-plans within a second of any change, and checks for teammates' changes every ten seconds.</li>
+        <li><strong>Continuous integration.</strong> Every push and pull request runs the linter, the formatter check and the full test suite on GitHub Actions, and the project's rule is that every commit passes all three. Work happens on feature branches merged through pull requests. Over 300 tests run offline, against a fake database driver and in-memory data, so CI needs no credentials or network. Dependencies are pinned in a lockfile, so CI and production install the same versions. The notebooks behind this page's figures are linted too, and give the same figures each time they run.</li>
+        <li><strong>Scale of the work.</strong> About 5,000 lines of Python and 4,000 lines of tests, built in about five weeks and 120 commits.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details id="developer">
+    <summary>Who is the developer?</summary>
+    <div class="answer">
+      <p>I'm Genevieve Roberts, a statistical geneticist by training, and max-float is a <a href="https://gen-omix.com" target="_blank" rel="noopener">Gen-Omix</a> project. I've been the point person for my group's river permit applications: herding cats to find out who's free when and who wants which rivers, then working out who should apply for what so the group gets the best shot. I wanted to do that well and fairly, and I built max-float to do it.</p>
+      <p>max-float is also a showcase of how I work. The domain here is rivers, not genetics, but the approach is the same: take what I know firsthand, here as a boater, add my training in statistics, and turn them into something people can use.</p>
+      <p>It also shows how I use AI. It helped me build max-float faster, and better, than I could have before. But AI wouldn't have thought through the practical realities boaters face, or the statistical edge cases in how a lottery really draws. And it certainly wouldn't have held out for a name that's a good pun.</p>
+      <p>More of my work is at <a href="https://gen-omix.com" target="_blank" rel="noopener">gen-omix.com</a>.</p>
+    </div>
+  </details>
+
+  <details id="ai">
+    <summary>How was AI used in building max-float?</summary>
+    <div class="answer">
+      <p>I used Claude Opus 5.5 as my co-developer, and it wrote nearly all of the code. The concept and the key design choices were mine: what teams actually need, how to keep it fair when many teams use it, how to keep it fast, and how to make the lottery statistics come very close to the real draw.</p>
+      <p>I also used Claude to run simulations and test how sensitive the results were to different choices. That let me make informed decisions quickly, like replaying the draw instead of counting choices as separate tickets, or keeping the flow with one swap pass instead of a slower planner. Getting there took a lot of deep thought, and a lot of prodding.</p>
+      <p>AI made me far faster. But that careful thinking is what makes max-float work, and it's something even a frontier model like Claude Fable couldn't produce on its own today.</p>
+    </div>
+  </details>
+</div>
+<script>
+  // Open the question a link points to.
+  function openLinked() {
+    const found = location.hash && document.getElementById(location.hash.slice(1));
+    const details = found && (found.closest("details") || found);
+    if (details && details.tagName === "DETAILS") {
+      details.open = true;
+      found.scrollIntoView();
+    }
+  }
+  addEventListener("hashchange", openLinked);
+  openLinked();
+</script>
+</body>
+</html>

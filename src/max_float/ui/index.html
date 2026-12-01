@@ -23,7 +23,8 @@
   legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
   .page { max-width: 1500px; margin: auto; padding: 16px 16px 96px; }
   .top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-  .top a { margin-left: auto; color: var(--accent); font-weight: 600; }
+  .top h1 { margin-right: auto; }
+  .top a { color: var(--accent); font-weight: 600; }
   /* Everything the open tab sets sits on one sheet in that tab's color, joined to
      its tab. */
   .sheet {
@@ -495,7 +496,7 @@
 </head>
 <body>
 <div class="page">
-  <header class="top"><h1>max-float</h1><a href="/">Change team</a></header>
+  <header class="top"><h1>max-float</h1><a href="/">Change team</a><a href="/faq" target="_blank" rel="noopener">FAQ</a></header>
   <nav class="tabs" id="tabs" aria-label="Applicants"></nav>
   <div class="sheet" id="sheet">
     <div class="status" id="status" hidden>
