@@ -340,6 +340,20 @@ uv run python -m max_float.graph.admin clear 203.0.113.9  # delete them, after a
 
 Each line is when the party was made, its address hash, whether it's locked in, and its applicants. `reset` takes the hash off the address's parties, so the weekly limit counts none of them. `clear` deletes the parties with their applicants, days away and applications. A party older than a week has forgotten its address, so `show`, `reset` and `clear` don't reach it.
 
+`python -m max_float.graph.teams` deletes or resets teams by their team names, typed or pasted as links, or every team with `--all`:
+
+```bash
+uv run python -m max_float.graph.teams delete salty-orange-otters    # the team, its applicants and all they hold
+uv run python -m max_float.graph.teams reset salty-orange-otters     # keep the team, take its applicants out, unlock it
+uv run python -m max_float.graph.teams reset --all                   # every team, emptied and unlocked
+uv run python -m max_float.graph.teams delete --all --backup s3://bucket/max-float
+```
+
+- Deleting removes the Party with its CONSIDERS, and each of its Applicants with their AWAY, PREFERS and APPLIES. Resetting keeps the Party, with its key, link, seed, rivers, trip lengths and minimum, removes its Applicants the same way, and unlocks it. Day, Launch and River nodes are public and stay.
+- First it saves a backup of every team it will change, as JSON: each Party's properties and rivers, and each Applicant's properties, days away, rivers and applications. It goes to `config.BACKUPS`, `data/backups/`, readable only by its owner, or to `--backup`, a folder or an `s3://bucket/prefix`, encrypted at rest, with the AWS credentials in `config.AWS_CREDENTIALS`. A backup that fails changes nothing, and `--no-backup` skips it.
+- It lists the teams it will change, by when they were made, whether they're locked in and their applicants, never their team names, and asks first, unless `--yes`. A name that isn't a team is said, and changes nothing.
+- Like `admin`, it needs the service's `MAX_FLOAT_SECRET`, as a team is matched by its key's hash, and the queries are in `party.py`: `party.teams`, `party.remove_teams` and `party.empty_teams`.
+
 ## Loading
 
 ```bash

@@ -206,6 +206,41 @@ REMOVE_IP = (
     "WITH p, collect(a) AS people "
     "FOREACH (a IN people | DETACH DELETE a) DETACH DELETE p RETURN count(*) AS n"
 )
+# Whole teams for a backup, with $hashes their `key_hash`es, or every one with $all.
+TEAMS = (
+    "MATCH (p:Party) WHERE $all OR p.key_hash IN $hashes "
+    "OPTIONAL MATCH (p)-[c:CONSIDERS]->(r:River) "
+    "WITH p, collect(CASE WHEN r IS NULL THEN null "
+    "ELSE {river: r.name, days: c.days} END) AS considers "
+    "OPTIONAL MATCH (a:Applicant {party: p.key_hash}) "
+    "OPTIONAL MATCH (a)-[:AWAY]->(d:Day) "
+    "WITH p, considers, a, collect(d.date) AS away "
+    "OPTIONAL MATCH (a)-[o:PREFERS]->(r:River) "
+    "WITH p, considers, a, away, collect(CASE WHEN r IS NULL THEN null "
+    "ELSE {river: r.name, flow: o.flow, temperature: o.temperature, "
+    "priority: o.priority, weekday: o.weekday, slots: o.slots} END) AS prefers "
+    "OPTIONAL MATCH (a)-[x:APPLIES]->(n:Launch) "
+    "WITH p, considers, a, away, prefers, collect(CASE WHEN n IS NULL THEN null "
+    "ELSE {river: n.river, date: n.date, choice: x.choice, applied: x.applied} END) "
+    "AS applies "
+    "WITH p, considers, collect(CASE WHEN a IS NULL THEN null "
+    "ELSE {applicant: properties(a), away: away, prefers: prefers, applies: applies} "
+    "END) AS applicants "
+    "RETURN properties(p) AS party, considers, applicants ORDER BY p.created"
+)
+REMOVE_TEAMS = (
+    "MATCH (p:Party) WHERE p.key_hash IN $hashes "
+    "OPTIONAL MATCH (a:Applicant {party: p.key_hash}) "
+    "WITH p, collect(a) AS people "
+    "FOREACH (a IN people | DETACH DELETE a) DETACH DELETE p RETURN count(*) AS n"
+)
+EMPTY_TEAMS = (
+    "MATCH (p:Party) WHERE p.key_hash IN $hashes "
+    "OPTIONAL MATCH (a:Applicant {party: p.key_hash}) "
+    "WITH p, collect(a) AS people "
+    "FOREACH (a IN people | DETACH DELETE a) "
+    "SET p.locked = null, p.edited = $now RETURN count(p) AS n"
+)
 UNLOCKED = (
     "MATCH (p:Party {key_hash: $key}) WHERE p.locked IS NULL RETURN count(p) AS n"
 )
@@ -251,7 +286,8 @@ def secret() -> bytes:
     found = credentials.get(SECRET, config.NEO4J_CREDENTIALS)
     if not found:
         raise RuntimeError(f"{SECRET} is not set")
-    return found.encode()
+    # A JSON credentials file can hold it as a number.
+    return str(found).encode()
 
 
 def hashed(text: str) -> str:
@@ -612,4 +648,34 @@ def remove_ip(session: Session, address: str) -> int:
     applications. Returns how many."""
     return session.execute_write(
         lambda tx: tx.run(REMOVE_IP, ip=ip_hash(address)).single()["n"]
+    )
+
+
+def teams(
+    session: Session, keys: Iterable[str] | None = None
+) -> list[dict[str, object]]:
+    """The parties with these keys, or every party with None, each as its
+    properties, the rivers it considers with their trip lengths, and its
+    applicants, each with their properties, days away, rivers they prefer and
+    applications: all a backup needs to restore them. Oldest first."""
+    hashes = [] if keys is None else [hashed(key) for key in keys]
+    return [
+        dict(record) for record in session.run(TEAMS, hashes=hashes, all=keys is None)
+    ]
+
+
+def remove_teams(session: Session, hashes: Iterable[str]) -> int:
+    """Delete the parties with these `key_hash`es, with their applicants, days
+    away, rivers and applications. Returns how many."""
+    return session.execute_write(
+        lambda tx: tx.run(REMOVE_TEAMS, hashes=list(hashes)).single()["n"]
+    )
+
+
+def empty_teams(session: Session, hashes: Iterable[str]) -> int:
+    """Take every applicant, with their days away, rivers and applications, out of
+    the parties with these `key_hash`es, and unlock them. Each keeps its key, link,
+    seed, rivers with their trip lengths, and minimum. Returns how many."""
+    return session.execute_write(
+        lambda tx: tx.run(EMPTY_TEAMS, hashes=list(hashes), now=now()).single()["n"]
     )
