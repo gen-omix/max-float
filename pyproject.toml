@@ -29,6 +29,7 @@ build-backend = "uv_build"
 dev = [
     "httpx2>=2.16.0",
     "ipykernel>=7.4.0",
+    "latex2mathml>=3.81.1",
     "matplotlib>=3.11.2",
     "nbconvert>=7.17.2",
     "pandas>=3.1.1",

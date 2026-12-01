@@ -21,9 +21,9 @@ Data: USGS, NOAA, Recreation.gov, and managing-agency lottery results.
 
 Each lottery puts every application in one random line. Then it goes down the line, and each application gets its first choice that still has a permit left. Once an application gets a permit, it's done. Once a date runs out, everyone further back who wanted it moves on to their next choice.
 
-So an application wins if its place in line comes before **all** of its dates have run out. Each bar below is a date from one replay of the 2027 Middle Fork draw. It shows how far down the line the date lasts before its permits are gone. An application listing July 7, 8, 9 and 10 (blue) wins only if it's in the first half a percent or so of the line. One listing August 28 wins anywhere in the first 4.5%.
+So an application wins if its place in line comes before at least one of its dates has run out. A date's **fill** is how far down the line its last permit goes. Below is one replay of the 2027 Middle Fork draw, for three dates. Four applications, A to D, each list July 7, then August 4, then August 28. A is near the front and gets July 7. By B's turn July 7 is gone, so B gets its second choice. C gets its third. By D's turn all three are gone.
 
-![One replay of the draw](src/max_float/ui/figures/line.png)
+![One replay of the draw, for three dates](src/max_float/ui/figures/fill.png)
 
 ### What was wrong
 
