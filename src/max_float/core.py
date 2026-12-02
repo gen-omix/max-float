@@ -26,7 +26,8 @@ RIVERS = (
     "coalesce(l.choices_per_application, $choices) AS choices, "
     "r.max_trip_days AS max_trip_days, "
     "r.flow_starts AS flow_starts, "
-    "i.season_start AS season_start, i.season_end AS season_end "
+    "i.season_start AS season_start, i.season_end AS season_end, "
+    "l.application_deadline AS application_deadline "
     "ORDER BY name"
 )
 
@@ -37,13 +38,14 @@ Counts = Mapping[tuple[str, object], int]
 def rivers() -> list[dict[str, object]]:
     """Each river in the graph, with its code, its lottery and how many choices
     an application to it has, its longest trip, where each flow category after
-    "not running" starts in cfs, and season."""
+    "not running" starts in cfs, season, and its lottery's application deadline."""
     with driver() as connection, connection.session() as session:
         return [
             record.data()
             | {
                 "season_start": record["season_start"].to_native(),
                 "season_end": record["season_end"].to_native(),
+                "application_deadline": record["application_deadline"].to_native(),
             }
             for record in session.run(RIVERS, choices=config.DEFAULT_CHOICES)
         ]
