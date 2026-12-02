@@ -41,6 +41,7 @@ def client(monkeypatch):
                 "flow_starts": [200, 400, 1000, 3000, 5500, 10000],
                 "season_start": datetime.date(2027, 3, 1),
                 "season_end": datetime.date(2027, 5, 15),
+                "application_deadline": datetime.date(2027, 1, 31),
             }
         ],
     )

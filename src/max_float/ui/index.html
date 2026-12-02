@@ -275,6 +275,21 @@
   dialog.guide .grid .day { min-height: 30px; }
   /* Choosing rivers that share a lottery: which river each of its choices is for. */
   dialog.split-choices { width: min(520px, calc(100% - 32px)); }
+  /* Locking in for the first time with every trip length and the minimum as they
+     started: a pop-up to check them, and change them, first. */
+  dialog.defaults { width: min(520px, calc(100% - 32px)); }
+  dialog.defaults .trips { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; margin: 12px 0; }
+  dialog.defaults .trips label { font-weight: 600; }
+  dialog.defaults input { width: 56px; font: inherit; }
+  /* An email or text to send friends, copied: to join while the team plans, or to
+     apply once it's locked in. */
+  .invite {
+    display: block; width: 100%; margin-bottom: 16px; padding: 12px 14px; font: inherit; font-weight: 700; text-align: left;
+    color: var(--accent); background: var(--accent-soft); border: 2px dashed var(--accent); border-radius: 8px; cursor: pointer;
+  }
+  .invite:hover { border-style: solid; }
+  .invite:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .locked .invite { color: var(--good-ink); background: var(--good-soft); border-color: var(--good); }
   .widened-tag { margin-left: 6px; color: var(--critical); font-size: 12px; font-weight: 700; }
   .chip.widened { box-shadow: 0 0 0 2px var(--critical); }
   .drafts .draft-date.widened { border-color: var(--critical); }
@@ -555,6 +570,7 @@
       <button type="button" class="secondary" id="copy">Copy link</button>
       <button type="button" class="secondary" id="unlock">Unlock</button>
     </div>
+    <button type="button" class="invite" id="invite" hidden></button>
     <div class="notice" id="notice" role="status" hidden></div>
     <div id="banner" role="alert" hidden></div>
     <section class="panel applications" id="listed" hidden>
@@ -615,6 +631,7 @@
 <dialog class="alert" id="unrated" aria-labelledby="unrated-title"></dialog>
 <dialog class="guide" id="guide" aria-labelledby="guide-title"></dialog>
 <dialog class="guide split-choices" id="split" aria-labelledby="split-title"></dialog>
+<dialog class="guide defaults" id="defaults" aria-labelledby="defaults-title"></dialog>
 <div class="cover" id="cover" role="dialog" aria-modal="true" aria-labelledby="cover-title" hidden></div>
 <div class="busy" id="busy" role="status" hidden><span class="spinner"></span><span id="busy-words">Updating dates…</span></div>
 <script>
@@ -2412,6 +2429,7 @@ function sync() {
     const unlock = document.getElementById("unlock");
     unlock.hidden = !isLocked() || "asking" in unlock.dataset;
   }
+  document.getElementById("invite").hidden = !team;
   const shared = mode() === "team", who = shared ? "" : team ? tab : "you";
   document.getElementById("rivers-title").replaceChildren(...(shared
     ? ["Individual river trip lengths and preferences"]
@@ -2688,6 +2706,104 @@ function tabs() {
   root.replaceChildren(...(alone() ? [] : [button("Team", "team")]), ...names.map((name) => button(name, name)), add, field);
 }
 
+// The team's rivers: the ones any applicant applies for.
+const teamRivers = () => rivers.filter((river) => Object.values(team.applicants).some((person) => river.name in person.rivers));
+
+// Locking in for the first time, with every trip length and the minimum as they
+// started: a pop-up asks whether those are right, with each to change, and locks
+// in from there. Otherwise it locks in at once.
+let askDefaults = lockIn;
+function defaultsPopup() {
+  const dialog = document.getElementById("defaults");
+  const title = el("h2", { id: "defaults-title" }), text = el("p"), trips = el("div", { class: "trips" });
+  const minimum = el("input", { type: "number", min: 1 }), total = el("span");
+  minimum.setAttribute("aria-label", "Applicants who must be free");
+  const least = el("p", { class: "minimum" }, "Launch only when at least ", minimum, " of ", total, " can go");
+  const back = el("button", { type: "button", class: "secondary" }, "Back"), go = el("button", { type: "button", class: "primary" });
+  dialog.append(title, text, trips, least, el("div", { class: "actions" }, back, go));
+  const people = () => Object.keys(team.applicants).length;
+  let inputs = [];
+  back.addEventListener("click", () => dialog.close());
+  go.addEventListener("click", () => {
+    for (const [river, input] of inputs) {
+      const value = Math.min(river.max_trip_days, Math.max(1, Number(input.value) || river.max_trip_days));
+      team.rivers[river.name] = value === river.max_trip_days ? null : value;
+      state.rivers[river.name].days = team.rivers[river.name];
+    }
+    if (!least.hidden) {
+      const value = Math.min(people(), Math.max(1, Number(minimum.value) || 1));
+      team.minimum = value === 1 ? null : value;
+      if (tab === "team") state.minimum = team.minimum;
+    }
+    dirty.add("team");
+    dialog.close();
+    lockIn();
+  });
+  return () => {
+    const own = teamRivers();
+    const asks = people() > 1;
+    const started = !team.unlocked && own.every((river) => (team.rivers[river.name] ?? null) === null) && (!asks || team.minimum === null);
+    if (!started) { lockIn(); return; }
+    title.textContent = asks ? "Trip lengths and minimum" : "Trip lengths";
+    text.textContent = asks
+      ? "Did you check that you're happy with the trip lengths and the minimum number of people who must be free? They're all still the defaults."
+      : "Did you check that you're happy with the trip lengths? They're all still the defaults.";
+    inputs = own.map((river) => [river, el("input", { type: "number", min: 1, max: river.max_trip_days, value: river.max_trip_days, id: `default-${river.code}` })]);
+    trips.replaceChildren(...inputs.flatMap(([river, input]) => [
+      el("label", { for: input.id }, river.name),
+      el("span", {}, input, " days"),
+    ]));
+    least.hidden = !asks;
+    minimum.max = people();
+    minimum.value = 1;
+    total.textContent = String(people());
+    go.textContent = document.getElementById("lock").textContent;
+    dialog.showModal();
+    inputs[0]?.[1].focus();
+  };
+}
+
+// The day applications close for the team's rivers, the earliest if they differ,
+// as in "January 31st".
+function deadlineName() {
+  const days = (teamRivers().length ? teamRivers() : rivers).map((river) => river.application_deadline).sort();
+  const [year, month, day] = days[0].split("-").map(Number);
+  const name = new Date(Date.UTC(year, month - 1, day)).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+  const suffix = day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th";
+  return `${name} ${day}${suffix}`;
+}
+
+// The email or text a teammate sends friends: from whoever this browser is, to
+// join while the team plans, or to apply for its dates once they're locked in.
+function inviteText() {
+  const me = whoAmI(partyKey);
+  const sender = me && me in team.applicants ? me : mode() === "applicant" ? tab : null;
+  const link = `${location.origin}/${partyKey}`;
+  if (isLocked()) {
+    return `Ahoy! ${sender ? `Your friend ${sender}'s` : "Your"} team ${partyKey} has locked in its multiday rafting application dates using max-float! This online tool helps you coordinate with your pals to pick dates together that maximize your odds of drawing a permit. See which dates each of you should apply for at:
+
+${link}
+
+Don't forget to submit your recommended lottery application dates to recreation.gov before ${deadlineName()}!
+`;
+  }
+  return `Ahoy! ${sender ? `Your friend ${sender} is` : "A friend is"} trying to wrangle you into their multiday rafting application date selection using max-float! This online tool helps you coordinate with your pals to pick dates together that maximize your odds of drawing a permit. ${sender ? `${sender} has started team ${partyKey} and invites` : `They've started team ${partyKey} and invite`} you to join us. Fill out your preferences and availability at:
+
+${link}
+
+Once your team has locked in their dates, don't forget to submit your recommended lottery application dates to recreation.gov before ${deadlineName()}!
+`;
+}
+
+const INVITE = "Copy an email to text blast this to my boating besties!";
+let inviteTimer = null;
+async function copyInvite() {
+  const button = document.getElementById("invite");
+  try { await navigator.clipboard.writeText(inviteText()); button.textContent = "Copied"; } catch { button.textContent = "Copy failed"; }
+  clearTimeout(inviteTimer);
+  inviteTimer = setTimeout(() => { button.textContent = INVITE; }, 2000);
+}
+
 // Lock in the team's dates, then go to the applications that gives.
 async function lockIn() {
   const button = document.getElementById("lock");
@@ -2718,6 +2834,7 @@ async function unlock() {
     const response = await fetch(partyUrl("/unlock"), { method: "POST" });
     if (!response.ok) throw new Error(response.status);
     team.locked = null;
+    team.unlocked = new Date().toISOString();
     tabs();
     await replan();
   } catch {
@@ -2841,7 +2958,11 @@ async function begin() {
     document.getElementById("done").addEventListener("click", finish);
     document.getElementById("download").addEventListener("click", download);
     document.getElementById("copy-list").addEventListener("click", copyList);
-    document.getElementById("lock").addEventListener("click", lockIn);
+    askDefaults = defaultsPopup();
+    document.getElementById("lock").addEventListener("click", () => askDefaults());
+    const invite = document.getElementById("invite");
+    invite.textContent = INVITE;
+    invite.addEventListener("click", copyInvite);
     ask(document.getElementById("unlock"), "Unlock to make changes? Until the team locks in again, its applications won't count in other teams' odds.", "Unlock", unlock);
     ask(document.getElementById("clear-dates"), "Clear every date on this calendar?", "Clear", () => { state.away.clear(); edited(); });
     let width = 0;

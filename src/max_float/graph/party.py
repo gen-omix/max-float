@@ -85,8 +85,9 @@ class Party(NamedTuple):
     """A party as stored: its `minimum`, None for one; the trip length
     it set for each river, None for the river's longest;
     its applicants in the order they joined; its applications; when they were
-    locked in, if they are; when it was created and last edited; and the seed of
-    its noise, None for a party made before it had one."""
+    locked in, if they are; when it was created and last edited; the seed of
+    its noise, None for a party made before it had one; and when its dates were
+    last unlocked, None if they never have been."""
 
     minimum: int | None
     rivers: dict[str, int | None]
@@ -96,6 +97,7 @@ class Party(NamedTuple):
     created: datetime.datetime
     edited: datetime.datetime
     seed: int | None = None
+    unlocked: datetime.datetime | None = None
 
 
 class Made(NamedTuple):
@@ -129,7 +131,7 @@ READ_PARTY = (
     "MATCH (p:Party {key_hash: $key}) "
     "OPTIONAL MATCH (p)-[c:CONSIDERS]->(r:River) "
     "RETURN p.minimum AS minimum, p.locked AS locked, p.created AS created, "
-    "p.edited AS edited, p.seed AS seed, p.key AS plain, "
+    "p.edited AS edited, p.seed AS seed, p.unlocked AS unlocked, p.key AS plain, "
     "collect({river: r.name, days: c.days}) AS rivers"
 )
 NAME = "MATCH (p:Party {key_hash: $key}) SET p.key = $plain, p.link = $link"
@@ -239,7 +241,7 @@ EMPTY_TEAMS = (
     "OPTIONAL MATCH (a:Applicant {party: p.key_hash}) "
     "WITH p, collect(a) AS people "
     "FOREACH (a IN people | DETACH DELETE a) "
-    "SET p.locked = null, p.edited = $now RETURN count(p) AS n"
+    "SET p.locked = null, p.unlocked = null, p.edited = $now RETURN count(p) AS n"
 )
 UNLOCKED = (
     "MATCH (p:Party {key_hash: $key}) WHERE p.locked IS NULL RETURN count(p) AS n"
@@ -260,7 +262,8 @@ LOCK = (
     "SET x.applied = true"
 )
 UNLOCK = (
-    "MATCH (p:Party {key_hash: $key}) SET p.locked = null, p.edited = $now "
+    "MATCH (p:Party {key_hash: $key}) "
+    "SET p.locked = null, p.unlocked = $now, p.edited = $now "
     "WITH p OPTIONAL MATCH (:Applicant {party: $key})-[x:APPLIES]->() "
     "SET x.applied = false"
 )
@@ -432,6 +435,7 @@ def read(session: Session, key: str) -> Party | None:
         native(found["created"]),
         native(found["edited"]),
         found["seed"],
+        native(found.get("unlocked")),
     )
 
 
@@ -674,7 +678,8 @@ def remove_teams(session: Session, hashes: Iterable[str]) -> int:
 
 def empty_teams(session: Session, hashes: Iterable[str]) -> int:
     """Take every applicant, with their days away, rivers and applications, out of
-    the parties with these `key_hash`es, and unlock them. Each keeps its key, link,
+    the parties with these `key_hash`es, and unlock them as if they never had
+    been locked. Each keeps its key, link,
     seed, rivers with their trip lengths, and minimum. Returns how many."""
     return session.execute_write(
         lambda tx: tx.run(EMPTY_TEAMS, hashes=list(hashes), now=now()).single()["n"]
