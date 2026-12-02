@@ -543,8 +543,9 @@ def party_view(key: str) -> dict[str, object] | None:
     applicants as stored, with each applicant's ratings and whether they've rated
     them all; the shares of its preferences averaged over those who have, for all
     rivers and for each river any applicant applies for, or None while no one
-    has; its applications and when they were locked in; and how many other
-    parties have locked in for each river. None for a key that opens nothing."""
+    has; its applications, when they were locked in and when last unlocked; and
+    how many other parties have locked in for each river. None for a key that
+    opens nothing."""
     with connected().session() as session:
         stored = party.read(session, key)
         others = {} if stored is None else party.locked_parties(session, key)
@@ -602,6 +603,7 @@ def party_view(key: str) -> dict[str, object] | None:
         else None,
         "applications": [each._asdict() for each in stored.applications],
         "locked": stored.locked,
+        "unlocked": stored.unlocked,
         "edited": stored.edited,
         "locked_parties": others,
     }

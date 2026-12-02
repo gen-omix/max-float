@@ -207,6 +207,7 @@ def test_read_builds_the_party_from_the_graph():
                     "created": Date(when),
                     "edited": Date(when),
                     "seed": 42,
+                    "unlocked": Date(when),
                     "rivers": [
                         {"river": "Salt", "days": 4},
                         {"river": "Yampa", "days": None},
@@ -240,6 +241,7 @@ def test_read_builds_the_party_from_the_graph():
     )
     found = party.read(session, KEY)
     assert found.minimum is None
+    assert found.unlocked == when
     assert found.rivers == {"Salt": 4, "Yampa": None}
     assert list(found.applicants) == ["Gen", "Sam"]
     assert found.applicants["Gen"].away == [D, D + datetime.timedelta(1)]
@@ -354,10 +356,12 @@ def test_lock_writes_the_plan_as_applied_and_says_when():
     assert when.tzinfo is datetime.UTC
 
 
-def test_unlock():
+def test_unlock_says_when_so_the_party_knows_it_was_locked_before():
     session = Session()
     assert party.unlock(session, KEY)
     assert session.ran() == [party.UNLOCK]
+    assert "p.unlocked = $now" in party.UNLOCK
+    assert "p.unlocked = null" in party.EMPTY_TEAMS
 
 
 def test_applied_counts_other_parties_locked_applications():

@@ -477,6 +477,7 @@ def test_party_view_shows_the_party_with_its_preferences_averaged(graph):
     assert found["applicants"]["Gen"]["weekday"] == [3] * 7
     assert found["preferences"]["weekday"] == [round(1 / 7, 4)] * 7
     assert found["locked"] is None
+    assert found["unlocked"] is None
     assert core.party_view("some-other-key-words") is None
 
 

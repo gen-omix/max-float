@@ -95,6 +95,7 @@ erDiagram
     int minimum
     int seed
     datetime locked
+    datetime unlocked
     datetime created
     datetime edited
     string ip_hash
@@ -130,7 +131,7 @@ erDiagram
 | Agency, Gauge, WeatherStation | Where a river's lottery and conditions come from. `id` is the USGS site number or NOAA station ID |
 | Day | A date and its weekday |
 | Launch | A river on a date: its expected `applications` and `permits`, its `share`, permits over applications, its `odds`, its mean fill, and their interval, its `fills` in each of `config.LOTTERY_DRAWS` replayed draws, and its conditions by year. `odds_years` are each year's permits over applications times `odds` over `share`. See [Conditions](#conditions). `name` is its river's code and date, which the Neo4j console shows as its caption. `active` is false once it's no longer in the data files |
-| Party | Its `key`, the team name, and its `link`, `config.SITE` and the key, in plain text; its `minimum`, null for one; the `seed` of its noise; when its applications were `locked` in, if they are; when it was `created` and `edited`; and `ip_hash` for its first `config.IP_HASH_DAYS` days |
+| Party | Its `key`, the team name, and its `link`, `config.SITE` and the key, in plain text; its `minimum`, null for one; the `seed` of its noise; when its applications were `locked` in, if they are, and last `unlocked`, if ever; when it was `created` and `edited`; and `ip_hash` for its first `config.IP_HASH_DAYS` days |
 | Applicant | A person in a party, with their ratings for each step on each scale and for odds, flow, temperature and launch weekday, -1 for a row not rated yet, and for each weekday, Monday first, null for one saved before weekdays were rated, which reads as every weekday Ideal, as a list can't hold null, when they joined, and when they were `done`, null if they've changed anything since; and, if they avoid overlapping trips, `river_order`, their rivers from the one to keep first, null if they don't. `party` is the party's `key_hash` |
 
 | Relationship | Properties | Means |
@@ -224,7 +225,7 @@ Each applicant rates each row, and only an applicant who has rated every row, wi
 
 - Giving a name on the cover at `/` creates the party and its first applicant. Deleting a tab deletes the applicant with their days away and applications, and isn't allowed while the party's dates are locked in. Each tab saves itself a few seconds after an edit and when it's closed: an applicant's tab saves their ratings, rivers' own ratings and days away, and the Team tab saves the rivers, trip lengths and minimum. A save replaces what was there.
 - The team's latest plan is saved with it as APPLIES, `applied` false, and each save replaces it, so the graph always holds the dates the team is looking at.
-- **Lock in dates for team** saves the plan with `applied` true and sets the party's `locked`. From then on saves leave the applications alone, until the team unlocks them. Locked applications are the ones that count in other parties' odds.
+- **Lock in dates for team** saves the plan with `applied` true and sets the party's `locked`. From then on saves leave the applications alone, until the team unlocks them, which sets `unlocked`. Before a party's first lock-in, with every trip length and the minimum still unset, the page asks the team to check them. Locked applications are the ones that count in other parties' odds.
 
 ## Odds
 
