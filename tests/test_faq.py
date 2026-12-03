@@ -10,3 +10,10 @@ def test_formulas_become_mathml():
     assert '<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">' in page
     assert 'display="block"' in page
     assert "<tex" not in page
+
+
+def test_figure_addresses_change_with_the_figure():
+    page = faq.build('<img src="/figures/lockin.png">')
+    digest = faq.versioned("lockin.png")
+    assert page == f"<img {digest}>"
+    assert "?v=" in digest
