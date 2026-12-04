@@ -2321,8 +2321,10 @@ async function cover(...said) {
     el("p", { class: "what" }, el("strong", {}, `Launch dates to apply for in the ${year} river permit lotteries`)),
     el("p", { class: "rivers" }, rivers.map((river) => river.name).join(" · ")),
     el("p", { class: "why" },
-    "max-float picks launch dates with the best historical permit odds, weather, and flows and your availability. Another strong way to boost your odds is to apply for the same launch dates as the people you usually boat with, as a team. "
-    + "You can add tabs to optimize which dates are best for your team of boaters together, or just fill out one set of preferences if you prefer to optimize solo."),
+    "max-float picks the launch dates with the best past permit odds, weather, and flows for the days you're free. "
+    + "If you can, plan with the friends you always boat with: each of you is another chance at a permit, and whoever wins brings the rest. "
+    + "A team of four is ~4x as likely to win a permit as one person on their own, and max-float picks each teammate's dates to get the most from every application. "
+    + "Add a tab for each person, or fill in one set of preferences to plan solo."),
     el("p", { class: "faq-line" }, el("a", { class: "faq-button", href: "/faq", target: "_blank", rel: "noopener" }, "How max-float works: read the FAQ")));
   let open = null;
   if (last) {

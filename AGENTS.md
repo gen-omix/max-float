@@ -32,7 +32,7 @@ Pick the river permit launch dates your team should apply for.
 - **fill**: how far down a lottery's shuffled line a launch's last permit goes, as a share of the line, in one replayed draw. A launch's odds are its mean fill.
 - **locked in**: a team's plan once everyone is done and it says these are its applications. Only then do they count in other teams' odds, and only then does the page list the plan's launches.
 - **noise**: a small change to what each launch is worth in a party's plan, fixed by the party's **seed**, so that parties don't all get the same best launches. Preferences like the typical ones get the most, and the further they are from them, the less.
-- **plan**: which applicant applies for which launch. A party applies for the same launches together, unless an applicant isn't free for one. Its launches are the **recommended** ones.
+- **plan**: which applicant applies for which launch. Applicants share a launch where that's worth most and split across launches nearly as good, and an applicant who isn't free for one gets another. Its launches are the **recommended** ones.
 - **most common**: a river's launches with the most applications, as many as it has recommended. **Random** is as many at random.
 
 ## Checks

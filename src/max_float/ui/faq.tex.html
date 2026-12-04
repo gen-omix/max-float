@@ -80,7 +80,7 @@
   <details id="basics">
     <summary>At a basic level, how does max-float work? Is this AI?</summary>
     <div class="answer">
-      <p>Your team tells max-float which rivers you want, what water, weather and launch weekdays you like, and when each of you can't go. max-float compares every launch date's past lottery results and past conditions, then tells each person which dates to list on their application, and in what order. It picks them to give your team the best chance of winning a permit for a trip you'll enjoy.</p>
+      <p>Your team tells max-float which rivers you want, what water, weather, and launch weekdays you like, and which days each of you is away. max-float compares every launch date's past lottery results and past conditions, then tells each person which dates to list on their application, and in what order. It picks them to give your team the best chance of winning a permit for a trip you'll enjoy.</p>
       <p>It isn't AI. There's no chatbot and no model making guesses. It runs statistics on public data and a classic optimization algorithm, so the same team with the same settings always gets the same plan. AI did help build it: see <a href="#ai">How was AI used</a>.</p>
     </div>
   </details>
@@ -88,39 +88,39 @@
   <details id="name">
     <summary>Why is it called max-float?</summary>
     <div class="answer">
-      <p>It's a play on max-flow, a classic algorithm for sending as much as possible through a network of connections. max-float's planner is built on a close relative of it, min-cost flow, which routes each team's applications to the dates that give it the best shot at a float: a river trip.</p>
+      <p>It's a play on max-flow, a classic algorithm for sending as much as possible through a network of connections. The planner uses a close relative, min-cost flow, which routes each team's applications to the dates that give it the best shot at a float: a river trip.</p>
     </div>
   </details>
 
   <details id="settings">
-    <summary>What do the temperature, flow and weekday settings do, and why do they matter?</summary>
+    <summary>What do the temperature, flow, and weekday settings do, and why do they matter?</summary>
     <div class="answer">
-      <p>For every launch date, max-float knows what the river was typically like on that date from 2015 to 2025: its flow, from "not running" to "extra spicy high", and its daytime highs over the trip, from "cold" to "extra hot". You rate each of those categories, and each launch weekday, as <strong>No</strong>, <strong>OK</strong>, <strong>Good</strong> or <strong>Ideal</strong>.</p>
+      <p>max-float knows each launch date's typical conditions from 2015 to 2025: its flow, from "not running" to "extra spicy high", and its daytime highs over the trip, from "cold" to "extra hot". You rate each of those categories, and each launch weekday, as <strong>No</strong>, <strong>OK</strong>, <strong>Good</strong>, or <strong>Ideal</strong>.</p>
       <ul>
         <li><strong>No</strong> rules out every date that's typically in that category, or launches on that weekday.</li>
-        <li><strong>OK</strong>, <strong>Good</strong> and <strong>Ideal</strong> set how much a date counts. An Ideal date is worth more to your plan than an OK one.</li>
-        <li>The <strong>priority</strong> says how much better odds, better flow, better temperatures and better weekdays matter against each other.</li>
+        <li><strong>OK</strong>, <strong>Good</strong>, and <strong>Ideal</strong> set how much a date counts. An Ideal date is worth more to your plan than an OK one.</li>
+        <li>The <strong>priority</strong> weighs odds, flow, temperature, and weekday against each other.</li>
       </ul>
-      <p>These settings matter because the dates with the best odds often have the least appealing conditions. On the Middle Fork Salmon in 2027, the best odds are in late August, when the river is typically at its lowest. A plan based on odds alone would put your team there.</p>
+      <p>These settings matter because the dates with the best odds often have the worst conditions. On the Middle Fork Salmon in 2027, the best odds are in late August, when the river is typically at its lowest. A plan built on odds alone would send your team there.</p>
       <figure><img src="/figures/flow.png" alt="Bar chart of each 2027 Middle Fork Salmon launch date's odds, colored by typical flow. Odds are about 1 to 2 percent in June at normal or high flow, fall below 1 percent in early July, then climb to 3 to 4.7 percent in late August, when flow is typically extra low." loading="lazy"></figure>
-      <p>Here's how much the settings change the plan: the same river and the same person, with four ways of filling in the settings.</p>
+      <p>Four ways of filling in the settings, for the same person on the same river, give four different plans:</p>
       <ul>
         <li><strong>Odds only:</strong> every flow rated OK except "not running" and "extra spicy high", which are No; every temperature OK; and only odds in the priority. The plan goes where the odds are best: late August and early September, when the Middle Fork is typically at its lowest.</li>
-        <li><strong>Runnable water, all four even:</strong> "not running", "extra low" and "extra spicy high" rated No, "normal" Ideal, "high" Good, and "low" and "spicy high" OK; mild and warm temperatures Ideal; and odds, flow, temperature and weekday all at Some. The plan moves to late May and June, when the water is good and the odds are still decent.</li>
+        <li><strong>Runnable water, all four even:</strong> "not running", "extra low", and "extra spicy high" rated No, "normal" Ideal, "high" Good, and "low" and "spicy high" OK; mild and warm temperatures Ideal; and odds, flow, temperature, and weekday all at Some. The plan moves to late May and June, when the water is good and the odds are still decent.</li>
         <li><strong>Warm weather first:</strong> the same flow ratings, but cold and cool temperatures rated No and warm and hot Ideal, with temperature at Most in the priority. The plan picks four days in a row in mid-August, the warmest stretch that still typically has runnable water.</li>
-        <li><strong>Fridays and Saturdays only:</strong> the same as runnable water, but with every weekday except Friday and Saturday rated No. The plan keeps to those days: May 29, June 4, June 12 and August 13.</li>
+        <li><strong>Fridays and Saturdays only:</strong> the same as runnable water, but with every weekday except Friday and Saturday rated No. The plan keeps to those days: May 29, June 4, June 12, and August 13.</li>
       </ul>
       <figure><img src="/figures/settings.png" alt="Chart of which four Middle Fork dates one application lists at four settings, below a bar chart of each date's odds. Odds only picks late August and early September, when odds are highest and water lowest. Runnable water with all four priorities even picks late May and June. Warm weather first picks four days in mid-August. Fridays and Saturdays only picks three dates from late May to mid-June and one in mid-August." loading="lazy"></figure>
-      <p>Each row is one way of filling in the settings, and its dots are the four dates max-float tells that person to list. The gray bars on top are each date's odds, so you can see what each setting goes after and what it gives up.</p>
-      <p>Typical conditions are history, not a forecast: this year's snowpack and weather decide what you'll actually get. You can set different preferences for each river, and change them until your team locks in its dates.</p>
+      <p>Each row is one way of filling in the settings, and its dots are the four dates max-float tells that person to list. The gray bars on top are each date's odds, so you can see what each setting gains and what it gives up.</p>
+      <p>Typical conditions are history, not a forecast: this year's snowpack and weather decide what you'll get. You can set different preferences for each river, and change them until your team locks in its dates.</p>
     </div>
   </details>
 
   <details id="flow-levels">
     <summary>How are the flow levels defined? What is "spicy high"?</summary>
     <div class="answer">
-      <p>Each river's flow is measured in cubic feet per second (cfs) at a U.S. Geological Survey gauge. max-float sorts it into seven categories, set separately for each river, because a flow that's low on one river can be high on another. A trip's category comes from the average flow over the trip.</p>
-      <p>The categories generally line up with American Whitewater's flow levels:</p>
+      <p>A U.S. Geological Survey gauge measures each river's flow in cubic feet per second (cfs). max-float sorts it into seven categories, set separately for each river, because a flow that's low on one river can be high on another. A trip's category comes from the average flow over the trip.</p>
+      <p>The categories line up with American Whitewater's flow levels:</p>
       <div class="table">
         <table>
           <thead><tr><th>max-float</th><th>American Whitewater</th></tr></thead>
@@ -135,12 +135,12 @@
           </tbody>
         </table>
       </div>
-      <p>The mapping is approximate:</p>
+      <p>The match is approximate:</p>
       <ul>
         <li>The recommended range, from "low" to "spicy high", follows the published recommended flows for each river.</li>
-        <li>Within that range, where "low", "normal" and "high" start was adjusted where needed so that each covers a reasonable share of the season, rather than one level covering almost every day.</li>
+        <li>Within that range, the starts of "low", "normal", and "high" were adjusted where needed, so that each covers a fair share of the season and no one level covers almost every day.</li>
         <li>"Spicy high" is the top of the recommended range: it starts halfway between where "high" starts and the recommended maximum, on a ratio scale.</li>
-        <li>"Not running" starts below half the recommended minimum. At that point the river is usually too low for a practical raft trip.</li>
+        <li>"Not running" starts below half the recommended minimum. At that point the river is usually too low to raft.</li>
       </ul>
       <figure><img src="/figures/flows.png" alt="Ten panels, one per river, each showing the river's typical daily flow through its lottery season against colored bands for its seven flow categories, with each category's starting flow in cfs on the left." loading="lazy"></figure>
       <p>Where each category starts, in cfs. Anything below "extra low" is "not running".</p>
@@ -167,34 +167,54 @@
   <details id="your-name">
     <summary>Why do I need to give my name?</summary>
     <div class="answer">
-      <p>So your team can tell who's who. Each person's preferences, days away and applications are kept under their name, and the plan tells each person which dates to list on their own application.</p>
-      <p>max-float never checks your name against anything. Anyone with your team's link can see it, as can the developer, who looks after the database. If you'd rather stay private, use a nickname or a made-up name, as long as your team knows which one is you.</p>
+      <p>So your team can tell who's who. max-float keeps each person's preferences, days away, and applications under their name, and the plan tells each person which dates to list on their own application.</p>
+      <p>max-float never checks your name against anything. Anyone with your team's link can see it, and so can the developer, who runs the database. If you'd rather stay private, use a nickname or a made-up name, as long as your team knows which one is you.</p>
     </div>
   </details>
 
   <details id="availability">
     <summary>How does availability work, and what does the trip length do?</summary>
     <div class="answer">
-      <p>On your tab, mark the days you <strong>can't</strong> go on the calendar. Tap a day, or drag across several. If you're free only a little, <strong>Set all dates unavailable</strong> marks the whole season, and then you can clear the days you can go.</p>
-      <p>A launch date only counts for you if you're free for the <strong>whole trip</strong>, from launch day through the trip length. A single day away anywhere in that stretch rules the date out for you. So the trip length matters:</p>
+      <p>On your tab's calendar, mark the days you <strong>can't</strong> go. Tap a day, or drag across several. If you're free on only a few days, press <strong>Set all dates unavailable</strong> to mark the whole season, then clear the days you can go.</p>
+      <p>A launch date counts for you only if you're free for the <strong>whole trip</strong>, from launch day through the trip length. One day away anywhere in that stretch rules the date out, so the trip length matters:</p>
       <ul>
         <li>Each river has its own trip length, set beside the river's name on the Team tab, or on your own tab if you're planning alone.</li>
         <li>It starts at the river's longest allowed trip, such as 8 days on the Middle Fork Salmon or 5 on the Gates of Lodore.</li>
         <li>A shorter trip needs fewer free days in a row, so more launch dates count for everyone.</li>
       </ul>
-      <p>A team applies for the same dates where it can. A date counts for the team when at least one of the river's applicants is free for it, unless the team raises the minimum, under <strong>Launch only when at least _ of _ can go</strong>. If you aren't free for the team's dates, you get the best dates you are free for.</p>
-      <p>Every date your application could list but doesn't is a chance given away. If you're free for fewer dates than your application can list, max-float first widens your settings to the nearest flows, temperatures and weekdays so every choice gets used, and marks those dates as widened. If you're free for too few dates even then, your application lists fewer dates than it could, and a red warning stays on your tab and the Team tab until you free up more days or shorten the trip.</p>
-      <p>Typical flow and temperature for each date are worked out over the river's longest trip, whatever trip length you set.</p>
+      <p>A team plans from one shared set of dates. A date counts for the team when at least one of the river's applicants is free for it, unless the team raises the minimum, under <strong>Launch only when at least _ of _ can go</strong>. If you aren't free for the team's dates, you get the best dates you are free for.</p>
+      <p>Every date your application could list but doesn't is a chance given away. If you're free for fewer dates than your application can list, max-float first widens your settings to the nearest flows, temperatures, and weekdays so every choice gets used, and marks those dates as widened. If you're free for too few dates even then, your application lists fewer dates than it could, and a red warning stays on your tab and the Team tab until you free up more days or shorten the trip.</p>
+      <p>max-float works out each date's typical flow and temperature over the river's longest trip, whatever trip length you set.</p>
+    </div>
+  </details>
+
+  <details id="team">
+    <summary>Does applying as a team improve our odds? Should we all list the same dates?</summary>
+    <div class="answer">
+      <p>Applying as a team helps, but listing the same dates isn't what helps. Every person who applies is another chance: each application gets its own place in the lottery's shuffled line, and a permit covers a whole group, so whoever wins can bring the rest.</p>
+      <p>So a team's chance of at least one permit grows almost in step with its size. On the 2027 Middle Fork, with typical preferences and no other max-float teams:</p>
+      <div class="table">
+        <table>
+          <thead><tr><th>Who applies</th><th class="number">Chance of a permit</th></tr></thead>
+          <tbody>
+            <tr><td>One person</td><td class="number">2.9%</td></tr>
+            <tr><td>A team of two</td><td class="number">5.7%</td></tr>
+            <tr><td>A team of four</td><td class="number">10.9%</td></tr>
+            <tr><td>A team of four, all listing the same four dates</td><td class="number">10.6%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Four people who copy one person's four dates get 10.6%, close to the 10.9% from max-float's team plan. Two teammates on one date compete for its few permits, so max-float spreads a team across dates where that helps, and keeps teammates together where one date is far better. What matters most is that everyone applies, for dates the whole team will enjoy.</p>
     </div>
   </details>
 
   <details id="overlap">
     <summary>Should I avoid overlapping trips?</summary>
     <div class="answer">
-      <p>Probably not, which is why it's off unless you turn it on.</p>
+      <p>Probably not. That's why it's off until you turn it on.</p>
       <p>If you apply for more than one river, some of your dates on different rivers may overlap. Winning permits for both is unlikely: on these rivers, fewer than 1 in 20 applications wins anything. If it does happen, you can decline one.</p>
-      <p>Turning on <strong>Avoid overlapping trips</strong> asks you to rank your rivers. Wherever two of your trips would overlap, max-float keeps the date on the river you ranked higher and gives your other application different dates. Those are dates it judged less good, so your chance of a permit goes down.</p>
-      <p>It's worth it only if you truly couldn't take one of two overlapping trips and couldn't decline a permit. It applies to your own applications only; each person on the team chooses for themselves.</p>
+      <p>Turning on <strong>Avoid overlapping trips</strong> asks you to rank your rivers. Wherever two of your trips would overlap, max-float keeps the date on the river you ranked higher and gives your other application different dates. It judged those dates worse, so your chance of a permit falls.</p>
+      <p>It's worth it only if you couldn't take one of two overlapping trips and couldn't decline a permit. It applies to your own applications only; each person on the team chooses for themselves.</p>
     </div>
   </details>
 
@@ -203,37 +223,37 @@
     <div class="answer">
       <p>All of it comes from public sources:</p>
       <ul>
-        <li><strong>Lottery results:</strong> Recreation.gov publishes every reservation it handles, including lottery applications and permits for each launch date. max-float reads the 2019 to 2025 seasons, the years those records include applications. It counts only permits won in the lottery, not ones booked first-come or rebooked after cancellations. On the Middle Fork, about two in three permits on record weren't lottery permits.</li>
-        <li><strong>How people list their backup dates:</strong> the Forest Service's published tables of 1st, 2nd, 3rd and 4th choices for every Middle Fork and Main Salmon date in 2025.</li>
+        <li><strong>Lottery results:</strong> Recreation.gov publishes every reservation it handles, including lottery applications and permits for each launch date. max-float reads the 2019 to 2025 seasons, the years those records include applications. It counts only permits won in the lottery, not ones booked first-come or rebooked after cancellations. On the Middle Fork, about two in three permits on record came from outside the lottery.</li>
+        <li><strong>How people list their backup dates:</strong> the Forest Service's published tables of 1st, 2nd, 3rd, and 4th choices for every Middle Fork and Main Salmon date in 2025.</li>
         <li><strong>Flow:</strong> the U.S. Geological Survey's daily flow at a gauge on each river, 2015 to 2025.</li>
         <li><strong>Temperature:</strong> NOAA's daily highs and lows at a weather station near each river, over the same years.</li>
         <li><strong>Rules:</strong> each lottery's rules, such as how many dates one application can list, from Recreation.gov and the managing agencies.</li>
       </ul>
-      <p>From those, max-float estimates how many applications each 2027 date will get, at the level of the most recent season, allowing for the fact that some weekdays draw far more applications than others.</p>
+      <p>From those, max-float estimates how many applications each 2027 date will get. It scales the estimate to the most recent season and adjusts it for the weekday, since some weekdays draw far more applications than others.</p>
     </div>
   </details>
 
   <details id="everyone">
     <summary>If everyone started using max-float, wouldn't it make permit odds worse?</summary>
     <div class="answer">
-      <p>max-float doesn't add permits, and it doesn't add applications. It moves applications from crowded dates to less popular ones. Every permit a max-float user wins is one someone else doesn't, but the effect on everyone else is small. If 10% of Middle Fork applicants used it, everyone else's odds would fall from about 1.71% to 1.68%.</p>
-      <p>The real limit is for max-float's own users: the more people use it, the more crowded the less popular dates become, and the smaller its edge. If max-float persuades people to apply who otherwise wouldn't, that lowers everyone's odds a little, as any new applicant does.</p>
+      <p>No. max-float adds no permits and no applications; it only moves applications from crowded dates to quieter ones. A permit a max-float user wins is one someone else might have won, so everyone else's odds dip, but only slightly. If 10% of Middle Fork applicants used it, everyone else's odds would fall from about 1.71% to 1.68%.</p>
+      <p>The real cost falls on max-float's own users: the more people use it, the more crowded the quieter dates become, and the smaller its edge. If max-float draws in people who otherwise wouldn't apply, they lower everyone's odds a little, as any new applicant does.</p>
 
       <h3 id="fair">How does max-float keep date selection fair for many teams?</h3>
-      <p><strong>It counts teams that have locked in.</strong> When a team locks in, its dates count as taken for every team after it, so later teams are steered to other dates. To test this, 125 made-up Middle Fork teams of four, 500 people, locked in one after another. That's likely more than will ever use max-float for the Middle Fork, and every team wanted the same things, the worst case for crowding. Each was scored by its chance of a permit on a date it will enjoy, for its flow, temperature and weekday.</p>
+      <p><strong>It counts teams that have locked in.</strong> When a team locks in, its dates count as taken for every team after it, so max-float steers later teams to other dates. To test this, <strong>500 made-up people, in 125 teams of four,</strong> planned the Middle Fork and locked in one team after another. That's about 2.5% of the river's 19,700 applications, likely more people than will ever use max-float there. All 500 wanted the same things, the worst case for crowding. Each team's score was its chance of a permit on a date it would enjoy, for flow, temperature, and weekday.</p>
       <ul>
         <li><strong>Every team did much better than without max-float:</strong> 4.8% to 5.3%, against 2.8% for a team applying for the most popular dates. Locking in early helped only a little.</li>
-        <li><strong>Early teams are shown more than they end up with,</strong> as teams that lock in later aren't counted yet. The first team was shown 8.9%.</li>
+        <li><strong>Early teams are shown more than they end up with,</strong> since teams that lock in later aren't counted yet. The first team was shown 8.9%.</li>
         <li><strong>Without counting, the same teams got 3.8%,</strong> piling onto the same dates.</li>
         <li><strong>Teams not using max-float lost nothing.</strong></li>
       </ul>
       <figure><img src="/figures/lockin.png" alt="Line chart of each of 125 Middle Fork teams' chance of a permit on a date it will enjoy, 500 people in all, by the order it locked in. With max-float, each team's real chance is about 4.8 to 5.3 percent, whatever its order. The chance shown when a team locked in starts at 8.9 percent for the first team and falls to meet the real chance, 5.0 percent, by the last. Without counting other teams, the same teams get about 3.8 percent, varying from 2.2 to 5.0. A team applying for the most popular dates stays at 2.8 percent." loading="lazy"></figure>
-      <p><strong>It nudges each team a little differently.</strong> Many dates are almost equally good. Each team gets its own small, fixed tiebreaker, so teams that want the same things don't all pick the same dates. This matters most when teams plan at the same time, such as on the day applications open, before anyone has locked in. With 40 identical teams planning at once, the nudge spread them from 7 dates to 17, and raised each team's chance of a permit from 5.0% to 6.0%.</p>
-      <figure><img src="/figures/nudge.png" alt="Two bar charts of where 40 identical Middle Fork teams planning at once apply. Without the nudge, their applications land on 7 dates, with up to 160 on one. With the nudge, they spread over 17 dates, with at most 91 on one." loading="lazy"></figure>
+      <p><strong>It nudges each team a little differently.</strong> Many dates are almost equally good. Each team gets its own small, fixed tiebreaker, so teams that want the same things don't all pick the same dates. This matters most when teams plan at the same time, such as on the day applications open, before anyone has locked in. When the same 500 people, in 125 teams, all plan at once, the nudge spreads them from 7 dates to 20, and raises each team's chance of a permit from 2.3% to 4.1%.</p>
+      <figure><img src="/figures/nudge.png" alt="Two bar charts of how many of 500 people, in 125 identical Middle Fork teams planning at once, list each launch date. Without the nudge, every team gets the same plan: 7 dates, with all 500 people on June 12, and a 2.3 percent chance of a permit for each team. With the nudge, they spread over 20 dates, with at most 280 people on one, and each team's chance rises to 4.1 percent." loading="lazy"></figure>
       <p><strong>Nobody sees who applied where.</strong> Teams see only how many other teams are locked in for a river or a date.</p>
 
       <h3 id="how-many">About how many users would it take before max-float stops helping?</h3>
-      <p>To find out, each river's 2027 lottery was replayed 150 times, with a growing share of its applicants switched to max-float. Each river's numbers below are its applications at the level of the most recent season, 2025. max-float's edge is how many times better its users' odds are than everyone else's.</p>
+      <p>To find out, each river's 2027 lottery was replayed 150 times, with a growing share of its applicants switched to max-float. The application counts below are at the level of the most recent season, 2025. max-float's edge is how many times better its users' odds are than everyone else's.</p>
       <figure><img src="/figures/crowd.png" alt="Line chart of max-float's edge against the share of a river's applicants using it. Every river starts between about 1.2 and 2.5 times better and declines. The Salt falls below 1 at about 13 percent of applicants and the Middle Fork Salmon at about 28 percent. Most other rivers stay slightly above 1 even at 80 percent." loading="lazy"></figure>
       <div class="table">
         <table>
@@ -252,7 +272,7 @@
           </tbody>
         </table>
       </div>
-      <p>The Salt and the Middle Fork tip first because many of their less popular dates are typically too low to run, so max-float users squeeze into fewer dates. These are rough figures that lean toward max-float's worst case:</p>
+      <p>The Salt and the Middle Fork tip first because many of their less popular dates are typically too low to run, so max-float users squeeze into fewer dates. These figures are rough, and they lean toward max-float's worst case:</p>
       <ul>
         <li>Every simulated user had the same preferences, any date with typical flow of "low" or above, and nothing else. Real teams want different things, which spreads them out.</li>
         <li>Each simulated user is someone who would have applied anyway.</li>
@@ -265,8 +285,8 @@
   <details id="dinosaur">
     <summary>Why are the Yampa and Gates of Lodore special?</summary>
     <div class="answer">
-      <p>Both run through Dinosaur National Monument, and the National Park Service gives out their permits in one lottery. One application lists up to four dates, which can be on either river, so you have to decide how many go to each. max-float asks you for that split, then picks the best dates on each river.</p>
-      <p>The rivers are very different bets:</p>
+      <p>Both run through Dinosaur National Monument, and the National Park Service gives out their permits in one lottery. One application lists up to four dates, which can be on either river, so you decide how many go to each. max-float asks you for that split, then picks the best dates on each river.</p>
+      <p>The two rivers are different bets:</p>
       <ul>
         <li><strong>The Yampa</strong> runs largely free of dams, so its lottery season follows the snowmelt and ends in mid-July. At the 2025 level it draws about 6,600 applications for about 52 lottery permits.</li>
         <li><strong>The Green through the Gates of Lodore</strong> is fed by Flaming Gorge Dam and runs all summer, into mid-September. It draws about 11,300 applications for about 208 lottery permits.</li>
@@ -296,10 +316,10 @@
       <p>Permits are lottery permits only: those ordered between the application deadline and each lottery's release of unclaimed permits. A 90% bootstrap interval comes from resampling each date's past seasons.</p>
 
       <h4>2. Replaying the lottery</h4>
-      <p>A lottery shuffles every application into one line, and each takes its first choice with a permit left. So an application's four choices share one place in line. They aren't four independent tickets, and treating them as tickets overstated odds about 2.5 times.</p>
+      <p>A lottery shuffles every application into one line, and each takes its first choice with a permit left. So an application's four choices share one place in line; they are not four independent tickets. Treating them as tickets overstated the odds about 2.5 times.</p>
       <p>Recreation.gov's data has no backup choices, so max-float learns how people list them from the Forest Service's 2025 tables of 1st to 4th choices. It's a mixture of two habits. A share <tex>\omega</tex> of applicants step: each backup is <tex>s</tex> days from the choice before it, with probability</p>
       <div class="math"><texblock>P(s) \propto \begin{cases} \phi\,(1-\rho)\,\rho^{\,s-1} & s \ge 1 \\ (1-\phi)\,(1-\rho)\,\rho^{\,|s|-1} & s \le -1 \end{cases}</texblock></div>
-      <p>out to two weeks. The rest choose their <tex>r</tex>th choice on date <tex>d</tex> with probability proportional to <tex>\hat a_d^{\,\lambda_r}</tex>, a flattened version of first-choice demand. The fit gives <tex>\omega = 0.7</tex>, <tex>\phi = 0.9</tex>, <tex>\rho = 0.1</tex> and <tex>\lambda = (0.9, 0.55, 0.3)</tex> for the 2nd to 4th choices: most backups are the next day. Fitted on one river and tested on the other, the model puts 9% of backups on the wrong date, against 16% for assuming backups land where first choices do.</p>
+      <p>out to two weeks. The rest choose their <tex>r</tex>th choice on date <tex>d</tex> with probability proportional to <tex>\hat a_d^{\,\lambda_r}</tex>, a flattened version of first-choice demand. The fit gives <tex>\omega = 0.7</tex>, <tex>\phi = 0.9</tex>, <tex>\rho = 0.1</tex>, and <tex>\lambda = (0.9, 0.55, 0.3)</tex> for the 2nd to 4th choices: most backups are the next day. Fitted on one river and tested on the other, the model puts 9% of backups on the wrong date, against 16% for assuming backups land where first choices do.</p>
       <div class="plain"><p><strong>In plain terms:</strong> about 7 in 10 people pick their backup dates right next to their first choice, usually the day after. The rest spread their backups around the season, leaning toward popular dates, but less so for each later choice.</p></div>
       <p>For each river, <tex>R = 200</tex> Monte Carlo draws each build a synthetic field of applications like the expected one, shuffle it, and hand out the permits. A date's <strong>fill</strong> in draw <tex>r</tex> is how far down the line its last permit goes, and its odds are its mean fill:</p>
       <div class="math"><texblock>F_d^{(r)} = \frac{\text{place of the application taking } d\text{'s last permit}}{N^{(r)}}</texblock></div>
@@ -309,7 +329,7 @@
       <figure><img src="/figures/replay-1.png" alt="Step 1: ten applications in a shuffled line, numbered 1 to 10, each listing one to three of July 7, August 4 and August 28 in order. July 7 and August 4 have 2 permits each and August 28 has 3." loading="lazy"></figure>
       <p>Going down the line, place 1 gets July 7. Place 3 takes July 7's last permit, so place 4 falls to its 2nd choice, August 4, and takes its last. Place 5's first two dates are gone, so it gets its 3rd, August 28. Once place 8 takes August 28's last permit, nothing is left.</p>
       <figure><img src="/figures/replay-2.png" alt="Step 2: the same line, showing what each place wins. Places 1 and 3 win July 7, places 2 and 4 win August 4, and places 5, 7 and 8 win August 28. July 7 runs out after place 3, August 4 after place 4 and August 28 after place 8. Places 6, 9 and 10 get no permit." loading="lazy"></figure>
-      <p>Each date's fill is where its last permit went: July 7 at 30% of the line, August 4 at 40% and August 28 at 80%. Place 5, halfway down, is past July 7's and August 4's fills but before August 28's, so it wins August 28.</p>
+      <p>Each date's fill is where its last permit went: July 7 at 30% of the line, August 4 at 40%, and August 28 at 80%. Place 5, halfway down, is past July 7's and August 4's fills but before August 28's, so it wins August 28.</p>
       <figure><img src="/figures/replay-3.png" alt="Step 3: each toy date's fill. July 7's last permit went at place 3 of 10, 30 percent of the line; August 4's at place 4, 40 percent; August 28's at place 8, 80 percent. A dashed line at place 5 falls past the first two and before the third." loading="lazy"></figure>
       <p>A real draw has thousands of applications, and every shuffle comes out differently. Over 200 replays of the 2027 Middle Fork, July 7 runs out on average 0.6% of the way down the line, so that's its odds.</p>
       <figure><img src="/figures/replay-4.png" alt="Step 4: each of three 2027 Middle Fork dates' fills over 200 replays, as clouds of dots. July 7 averages 0.6 percent, August 4 1.6 percent and August 28 3.7 percent, with August 28 varying the most." loading="lazy"></figure>
@@ -325,10 +345,10 @@
       <ul class="vars">
         <li><tex>f_d</tex>: the flow match, where <tex>c_{y,d}</tex> is date <tex>d</tex>'s flow category in year <tex>y</tex> and <tex>s_F(c)</tex> that category's share. A year in a category rated No, or with no reading, counts 0.</li>
         <li><tex>t_d</tex>: the temperature match, worked out the same way, and <tex>q_d</tex> the weekday match, the share of <tex>d</tex>'s weekday over the largest weekday share.</li>
-        <li><tex>\pi_O, \pi_F, \pi_T, \pi_W</tex>: the priority's shares for odds, flow, temperature and weekday, adding up to 1.</li>
+        <li><tex>\pi_O, \pi_F, \pi_T, \pi_W</tex>: the priority's shares for odds, flow, temperature, and weekday, adding up to 1.</li>
         <li><tex>S_d</tex>: the date's score, a weighted geometric mean. Its weights don't depend on units, and with all four equal it ranks dates by the chance of a permit in matching conditions.</li>
       </ul>
-      <div class="plain"><p><strong>In plain terms:</strong> each date gets a grade from 0 to 1 for flow, temperature and weekday: how well its past years match what you rated, where 1 means every past year was in a category you rated highest. The score multiplies the odds and those grades, each raised to a power set by your priority, so whatever matters most to you pulls hardest. Because they're multiplied rather than added, a date that fails badly on one thing can't make up for it with another.</p></div>
+      <div class="plain"><p><strong>In plain terms:</strong> each date gets a grade from 0 to 1 for flow, temperature, and weekday: how well its past years match what you rated, where 1 means every past year was in a category you rated highest. The score multiplies the odds and those grades, each raised to a power set by your priority, so whatever matters most to you pulls hardest. Because they're multiplied rather than added, a date that fails badly on one thing can't make up for it with another.</p></div>
       <p>The plan is a <strong>min-cost flow</strong>. A min-cost flow problem moves units of "flow" through a network of nodes and edges, from one start node, the <strong>source</strong>, to one end node, the <strong>sink</strong>, at the least total cost. Each edge has a capacity, the most units it can carry, and a cost per unit. Here, each unit of flow is one choice on one application:</p>
       <div class="flow">
         <span>source</span><i>→</i><span>application</span><i>→</i><span>date</span><i>→</i><span>place</span><i>→</i><span>river</span><i>→</i><span>sink</span>
@@ -373,9 +393,9 @@
       <p>Over 114 simulated teams, the two together raised the chance of at least one permit by 8% and of one in liked conditions by 16%. A full search against the replays, tried on seven rivers, gained about the same at five times the run time, up to 8 seconds for a team of six. More sweeps added almost nothing at three times the cost. The hybrid keeps nearly all the gain and still updates a plan within a second of any change.</p>
       <p>Here is one made-up person's application at each step. Each bar is split by the date the application wins, darker for dates the person likes more. The flow lists June 12 first for its odds, so the application most likely wins a date the person likes less. Reordering puts June 26, the favorite, first: the chance of a permit stays at 1.8%, but more of it is on liked dates. The swap replaces June 11, which runs out at about the same point in the line as June 12 and so adds little, with June 4, which lasts longer: the chance rises to 2.2%.</p>
       <figure><img src="/figures/polish.png" alt="Three stacked bars for one application's four Middle Fork choices, split by the date it wins and shaded by how much the person likes each date. The flow's picks, best odds first: 1.8 percent, almost all on June 12, a less-liked date. Most-liked date first: still 1.8 percent, now led by June 26, the favorite. Then one swap, June 11 for June 4: 2.2 percent." loading="lazy"></figure>
-      <p>The priority's effect, one dial at a time. Starting from one person's Middle Fork settings, with runnable flow, mild to warm temperatures, and Fridays and Saturdays Ideal, Sundays Good and other days OK, each panel turns one part of the priority from Not to Most, with the other three at Some. The dots are the four dates the plan lists, and on the right is its chance of a permit.</p>
+      <p>The priority's effect, one dial at a time. Starting from one person's Middle Fork settings, with runnable flow, mild to warm temperatures, and weekdays rated Ideal for Fridays and Saturdays, Good for Sundays, and OK for the rest, each panel turns one part of the priority from Not to Most, with the other three at Some. The dots are the four dates the plan lists, and on the right is its chance of a permit.</p>
       <figure><img src="/figures/priorities.png" alt="Four panels, one for each part of the priority, each showing the four Middle Fork dates one application lists as that part goes from Not to Most, with the others at Some. Odds at Not stays in June at 1.7 percent; turned up, it adds mid-August dates, reaching 3.1 percent. Flow at Not moves three dates into August; from More, all four are in late May and June. Temperature turned up adds warmer dates. Weekday at Not uses a Tuesday, a Wednesday and a Sunday; from Some up, only Fridays and Saturdays." loading="lazy"></figure>
-      <div class="plain"><p><strong>In plain terms:</strong> turning up odds pulls the dates toward mid-August's better odds. At Not, the plan ignores odds and stays in June's best water, with a 1.7% chance. Turning up flow does the opposite: at Not, three dates drift into August's lower water for better odds, and from More, all four are in late May and June. Turning up temperature brings in warmer dates. With weekday at Not, a Tuesday, a Wednesday and a Sunday join a Saturday; from Some up, the plan keeps to Fridays and Saturdays. Most of each change happens between Not and Some: whether something counts at all matters more than exactly how much.</p></div>
+      <div class="plain"><p><strong>In plain terms:</strong> turning up odds pulls the dates toward mid-August's better odds. At Not, the plan ignores odds and stays in June's best water, with a 1.7% chance. Turning up flow does the opposite: at Not, three dates drift into August's lower water for better odds, and from More, all four are in late May and June. Turning up temperature brings in warmer dates. With weekday at Not, a Tuesday, a Wednesday, and a Sunday join a Saturday; from Some up, the plan keeps to Fridays and Saturdays. Most of each change happens between Not and Some: whether something counts at all matters more than exactly how much.</p></div>
 
       <h4>Fairness and fallbacks</h4>
       <ul>
@@ -399,13 +419,13 @@
         <span>page · JSON API</span>
       </div>
       <ul>
-        <li><strong>One core, thin adapters.</strong> Three functions do all the work: <code>rivers</code>, <code>launches</code> and <code>plan</code>. One FastAPI service serves the page and a JSON API, both thin layers over the same functions with no logic of their own. An MCP server for AI agents comes next, on the same core. One vocabulary, from launch to team name, means the same thing in the page, the code, the API and the graph.</li>
-        <li><strong>Ingest.</strong> The pipeline streams Recreation.gov's yearly reservation archives, about 500 MB each, and pulls USGS flows and NOAA weather. It cleans them, splits the Dinosaur lottery, forecasts demand and runs 200 replays per river, writing plain CSVs. A loader writes the public graph to Neo4j in one transaction. Every statement merges on a key, so reloading is safe, and dates that drop out are retired, never deleted, which keeps teams' applications intact.</li>
-        <li><strong>The graph.</strong> Neo4j AuraDB holds a public half, with lotteries, rivers, launch dates and their stations, each traced to a source URL, and a team half, with teams, applicants, days away, preferences and applications. The public half is about 1,100 nodes, which leaves room for about 2,000 teams on the free tier.</li>
+        <li><strong>One core, thin adapters.</strong> Three functions do all the work: <code>rivers</code>, <code>launches</code> and <code>plan</code>. One FastAPI service serves the page and a JSON API, both thin layers over the same functions with no logic of their own. An MCP server for AI agents comes next, on the same core. One vocabulary, from launch to team name, means the same thing in the page, the code, the API, and the graph.</li>
+        <li><strong>Ingest.</strong> The pipeline streams Recreation.gov's yearly reservation archives, about 500 MB each, and pulls USGS flows and NOAA weather. It cleans them, splits the Dinosaur lottery, forecasts demand, and runs 200 replays per river, writing plain CSVs. A loader writes the public graph to Neo4j in one transaction. Every statement merges on a key, so reloading is safe, and dates that drop out are retired, never deleted, which keeps teams' applications intact.</li>
+        <li><strong>The graph.</strong> Neo4j AuraDB holds a public half, with lotteries, rivers, launch dates, and their stations, each traced to a source URL, and a team half, with teams, applicants, days away, preferences, and applications. The public half is about 1,100 nodes, which leaves room for about 2,000 teams on the free tier.</li>
         <li><strong>Each request.</strong> A team's view of the data is built in memory for each call: the dates its preferences and availability leave. The min-cost flow is solved with networkx using integer-scaled costs. The replay scoring is vectorized with NumPy. Nothing a team does changes the public graph. The team's latest plan is saved with it, but only locked-in plans count in other teams' odds.</li>
-        <li><strong>No accounts, still private.</strong> A team's address is three words, an adjective, a color and an animal, out of about 15.7 million. The graph matches teams by an HMAC-SHA256 hash of their name. Every database value is passed as a parameter, and one module is the only code that touches team data. New teams are limited to three a week per address, counted by an HMAC of the IP address that's erased after seven days.</li>
+        <li><strong>No accounts, still private.</strong> A team's address is three words, an adjective, a color, and an animal, out of about 15.7 million. The graph matches teams by an HMAC-SHA256 hash of their name. Every database value is passed as a parameter, and one module is the only code that touches team data. New teams are limited to three a week per address, counted by an HMAC of the IP address that's erased after seven days.</li>
         <li><strong>The page.</strong> One HTML file of plain JavaScript and CSS, with no framework and no build step. Each tab saves itself two seconds after an edit and when it closes, re-plans within a second of any change, and checks for teammates' changes every ten seconds.</li>
-        <li><strong>Continuous integration.</strong> Every push and pull request runs the linter, the formatter check and the full test suite on GitHub Actions, and the project's rule is that every commit passes all three. Work happens on feature branches merged through pull requests. Over 300 tests run offline, against a fake database driver and in-memory data, so CI needs no credentials or network. Dependencies are pinned in a lockfile, so CI and production install the same versions. The notebooks behind this page's figures are linted too, and give the same figures each time they run.</li>
+        <li><strong>Continuous integration.</strong> Every push and pull request runs the linter, the formatter check, and the full test suite on GitHub Actions, and every commit must pass all three. Work happens on feature branches merged through pull requests. Over 300 tests run offline, against a fake database driver and in-memory data, so CI needs no credentials or network. Dependencies are pinned in a lockfile, so CI and production install the same versions. The notebooks behind this page's figures are linted too, and give the same figures each time they run.</li>
         <li><strong>Scale of the work.</strong> About 5,000 lines of Python and 4,000 lines of tests, built in about five weeks and 120 commits.</li>
       </ul>
       <p>The code is on GitHub at <a href="https://github.com/gen-omix/max-float" target="_blank" rel="noopener">github.com/gen-omix/max-float</a>.</p>
@@ -415,9 +435,9 @@
   <details id="developer">
     <summary>Who is the developer?</summary>
     <div class="answer">
-      <p>I'm Genevieve Roberts, a statistical geneticist by training, and max-float is a <a href="https://gen-omix.com" target="_blank" rel="noopener">Gen-Omix</a> project. I've been the point person for my group's river permit applications: herding cats to find out who's free when and who wants which rivers, then working out who should apply for what so the group gets the best shot. I wanted to do that well and fairly, and I built max-float to do it.</p>
-      <p>max-float is also a showcase of how I work. The domain here is rivers, not genetics, but the approach is the same: take what I know firsthand, here as a boater, add my training in statistics, and turn them into something people can use.</p>
-      <p>It also shows how I use AI. It helped me build max-float faster, and better, than I could have before. But AI wouldn't have thought through the practical realities boaters face, or the statistical edge cases in how a lottery really draws. And it certainly wouldn't have held out for a name that's a good pun.</p>
+      <p>I'm Genevieve Roberts, a statistical geneticist by training, and max-float is a <a href="https://gen-omix.com" target="_blank" rel="noopener">Gen-Omix</a> project. I've been the point person for my group's river permit applications: herding cats to find out who's free when and who wants which rivers, then working out who should apply for what so the group gets the best shot. I built max-float to do that well and fairly.</p>
+      <p>max-float also shows how I work. The domain here is rivers, not genetics, but the approach is the same: take what I know firsthand, here as a boater, add my training in statistics, and turn them into something people can use.</p>
+      <p>And it shows how I use AI. It helped me build max-float faster, and better, than I could have before. But AI wouldn't have thought through the practical realities boaters face, or the statistical edge cases in how a lottery draws. And it would never have held out for a name that's a good pun.</p>
       <p>More of my work is at <a href="https://gen-omix.com" target="_blank" rel="noopener">gen-omix.com</a>.</p>
     </div>
   </details>
@@ -425,9 +445,9 @@
   <details id="ai">
     <summary>How was AI used in building max-float?</summary>
     <div class="answer">
-      <p>I used Claude Opus 5.5 as my co-developer, and it wrote nearly all of the code. The concept and the key design choices were mine: what teams actually need, how to keep it fair when many teams use it, how to keep it fast, and how to make the lottery statistics come very close to the real draw.</p>
-      <p>I also used Claude to run simulations and test how sensitive the results were to different choices. That let me make informed decisions quickly, like replaying the draw instead of counting choices as separate tickets, or keeping the flow with one swap pass instead of a slower planner. Getting there took a lot of deep thought, and a lot of prodding.</p>
-      <p>AI made me far faster. But that careful thinking is what makes max-float work, and it's something even a frontier model like Claude Fable couldn't produce on its own today.</p>
+      <p>I used Claude Opus 5.5 as my co-developer, and it wrote nearly all of the code. The concept and the key design choices were mine: what teams actually need, how to keep it fair when many teams use it, how to keep it fast, and how to make the lottery statistics match the real draw closely.</p>
+      <p>I also used Claude to run simulations and test how sensitive the results were to different choices. That let me make informed decisions quickly, such as replaying the draw instead of counting choices as separate tickets, or keeping the flow with one swap pass instead of a slower planner. Getting there took a lot of deep thought, and a lot of prodding.</p>
+      <p>AI made me far faster. But careful thinking is what makes max-float work, and even a frontier model like Claude Fable couldn't produce it on its own today.</p>
     </div>
   </details>
 </div>
